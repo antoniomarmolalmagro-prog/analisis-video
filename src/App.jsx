@@ -11,6 +11,8 @@ import CarreraPanel from './components/CarreraPanel.jsx';
 import Inicio from './components/Inicio.jsx';
 import FichaCliente from './components/FichaCliente.jsx';
 import { abrirAnalisis, guardarAnalisisCarpeta } from './lib/carpeta.js';
+import Exportar, { guardarODescargar, nombreBase } from './components/Exportar.jsx';
+import { useRevision } from './hooks/useRevision.js';
 import { CARRERA_VACIA, ETIQUETAS_CARRERA_POR_DEFECTO, calcularCarrera } from './lib/carrera.js';
 import { useHistorial } from './hooks/useHistorial.js';
 import {
@@ -71,6 +73,8 @@ export default function App() {
   const [cliente, setCliente] = useState(null); // ficha de cliente abierta
   const [analisisCarpeta, setAnalisisCarpeta] = useState(null); // análisis abierto desde la carpeta
   const [estadoGuardado, setEstadoGuardado] = useState(null); // 'guardando' | 'guardado' | 'error'
+  // ---------- Exportar y grabar revisión (Fase 4) ----------
+  const [verExportar, setVerExportar] = useState(false);
   const textareaNotaRef = useRef(null);
   const inputArchivoRef = useRef(null);
 
@@ -81,6 +85,24 @@ export default function App() {
     clearTimeout(mostrarAviso.t);
     mostrarAviso.t = setTimeout(() => setAviso(null), 3500);
   }, []);
+
+  // Grabar revisión: necesita siempre los dibujos y notas actuales.
+  const datosRevision = useRef(null);
+  datosRevision.current = { anotaciones: doc.anotaciones, notas: doc.notas };
+  const revision = useRevision({ videoRef, datosRef: datosRevision });
+  const grabando = revision.estado === 'grabando';
+  useEffect(() => { if (revision.error) { mostrarAviso(revision.error); revision.setError(null); } }, [revision.error, mostrarAviso]);
+  const empezarRevision = async () => {
+    setVerExportar(false);
+    videoRef.current?.pause();
+    await revision.iniciar();
+  };
+  const detenerRevision = async () => {
+    const r = await revision.detener();
+    if (!r) return;
+    const g = await guardarODescargar(analisisCarpeta, `${nombreBase(analisisCarpeta, archivo)}_revision.${r.extension}`, r.blob, { unico: true });
+    mostrarAviso('Revisión terminada. ' + g.texto);
+  };
 
   // =====================================================================
   // Abrir un vídeo
@@ -175,6 +197,7 @@ export default function App() {
   // Cerrar el vídeo y volver a la ficha del cliente (o al inicio), guardando antes lo pendiente.
   const cerrarVideo = async () => {
     videoRef.current?.pause();
+    if (grabando) await detenerRevision();
     if (archivo) guardarAnalisis(claveVideo(archivo), { doc, entrada, salida });
     if (analisisCarpeta) await guardarEnCarpeta(analisisCarpeta, { doc, entrada, salida });
     if (url) URL.revokeObjectURL(url);
@@ -392,7 +415,7 @@ export default function App() {
         if (e.key === 'Escape') e.target.blur();
         return;
       }
-      if (!url || comparando) return;
+      if (!url || comparando || verExportar) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const tecla = e.key.toLowerCase();
 
@@ -435,7 +458,7 @@ export default function App() {
     window.addEventListener('keydown', alPulsarTecla);
     return () => window.removeEventListener('keydown', alPulsarTecla);
   }, [url, playPausa, paso, saltar, ir, velocidadRelativa, marcarEntrada, marcarSalida, alternarBucle,
-    deshacer, rehacer, seleccion, borrarAnotacion, entrada, alternarCuadricula, comparando, esCarrera, marcarEvento]);
+    deshacer, rehacer, seleccion, borrarAnotacion, entrada, alternarCuadricula, comparando, esCarrera, marcarEvento, verExportar]);
 
   // =====================================================================
   // Arrastrar y soltar un archivo sobre la ventana
@@ -495,8 +518,16 @@ export default function App() {
           <button className="btn-sec" onClick={() => setComparando(false)}>← Volver al análisis</button>
         ) : (
           <>
-            {url && !analisisCarpeta && <button className="btn-sec" onClick={() => inputArchivoRef.current.click()}>Abrir otro vídeo</button>}
-            <button className="btn-sec" onClick={() => { videoRef.current?.pause(); setComparando(true); }}>Comparar vídeos</button>
+            {grabando ? (
+              <span className="grabando-revision" role="status">
+                <span className="punto-rec" /> Grabando revisión {Math.floor(revision.segundos / 60)}:{String(revision.segundos % 60).padStart(2, '0')}
+                <button className="btn-primario" onClick={detenerRevision}>■ Detener</button>
+              </span>
+            ) : url && !errorVideo && (
+              <button className="btn-primario" onClick={() => { videoRef.current?.pause(); setVerExportar(true); }}>Exportar</button>
+            )}
+            {url && !analisisCarpeta && !grabando && <button className="btn-sec solo-escritorio" onClick={() => inputArchivoRef.current.click()}>Abrir otro vídeo</button>}
+            {!grabando && <button className="btn-sec" onClick={() => { videoRef.current?.pause(); setComparando(true); }}>Comparar vídeos</button>}
           </>
         )}
         <button className="btn-sec" onClick={() => setVerAyuda(true)} title="Atajos de teclado (?)">Ayuda</button>
@@ -640,6 +671,13 @@ export default function App() {
 
       {aviso && <div className="aviso" role="status">{aviso}</div>}
       {verAyuda && <Ayuda onCerrar={() => setVerAyuda(false)} />}
+      {verExportar && url && (
+        <Exportar
+          url={url} doc={doc} fps={fps} entrada={entrada} salida={salida}
+          archivo={archivo} analisis={analisisCarpeta} cliente={cliente}
+          onCerrar={() => setVerExportar(false)} onGrabarRevision={empezarRevision}
+        />
+      )}
     </div>
   );
 }

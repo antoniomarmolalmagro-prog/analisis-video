@@ -298,3 +298,18 @@ export function resumir(doc) {
   }
   return resumen;
 }
+
+/**
+ * Guarda un archivo exportado (vídeo, PDF, revisión) dentro de la carpeta del análisis.
+ * Con unico=true no sobrescribe: añade _2, _3… al nombre. Devuelve el nombre final.
+ */
+export async function guardarArchivoAnalisis(analisis, nombre, blob, { unico = false } = {}) {
+  let final = nombre;
+  if (unico) {
+    const punto = nombre.lastIndexOf('.');
+    const base = nombre.slice(0, punto), ext = nombre.slice(punto);
+    for (let i = 2; await existe(analisis.dir, final); i++) final = `${base}_${i}${ext}`;
+  }
+  await escribirArchivo(analisis.dir, final, blob);
+  return final;
+}

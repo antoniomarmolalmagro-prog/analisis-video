@@ -335,6 +335,11 @@ kbd { background: var(--fondo); border: 1px solid var(--borde); border-radius: 4
   .pista-fps { display: none; }
   .nombre-archivo { display: none; }
   .titulo { display: none; }
+  .cabecera { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+  .cabecera > .espacio { display: none; }
+  .cabecera .btn-sec, .cabecera .btn-primario { padding: 6px 10px; }
+  .solo-escritorio { display: none !important; }
+  .grabando-revision { width: 100%; justify-content: space-between; }
   .selector-tipo { margin-left: 0; }
   .comparar-escena { flex: none; height: 52dvh; }
   .comparar-slots { grid-template-columns: minmax(0,1fr); }
@@ -416,3 +421,21 @@ kbd { background: var(--fondo); border: 1px solid var(--borde); border-radius: 4
   .rejilla-graficas { grid-template-columns: 1fr; }
   .estado-guardado { display: none; }
 }
+
+/* =====================================================================
+   Fase 4: exportar y grabar revisión
+   ===================================================================== */
+.modal.exportar { max-width: 620px; display: flex; flex-direction: column; gap: 4px; }
+.modal.exportar h2 { margin: 0; }
+.bloque-export { border-top: 1px solid var(--borde); padding: 14px 0 6px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.bloque-export h3 { margin: 0; font-size: 16px; }
+.bloque-export .progreso { width: 100%; }
+.opciones-export { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; }
+.opciones-export label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--tenue); }
+.opciones-export label.check { flex-direction: row; color: var(--texto); font-size: 14px; }
+.opciones-export select { padding: 6px 8px; border: 1px solid var(--borde); border-radius: 6px; background: var(--superficie); color: var(--texto); }
+.vista-previa { width: 100%; max-height: 320px; background: #000; border-radius: 6px; }
+.resultado-export p { margin: 0 0 6px; }
+a.btn-sec { text-decoration: none; display: inline-block; }
+.grabando-revision { display: inline-flex; align-items: center; gap: 8px; color: var(--principal); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.punto-rec { width: 10px; height: 10px; border-radius: 50%; background: var(--principal); animation: latido 1.2s infinite; }

@@ -7,7 +7,7 @@ App web personal para analizar vídeos de series de fuerza: reproductor preciso,
 - [x] Fase 2: ángulos, inclinación, líneas de referencia, cuadrícula, comparación de vídeos, notas de voz y dictado
 - [x] Fase 2B: módulo de carrera (overstriding, cadencia, plantillas de ángulos, tiempos de contacto/vuelo)
 - [x] Fase 3: carpeta local (Chrome/Edge de ordenador), fichas de clientes, historial, evolución y seguimiento de correcciones
-- [ ] Fase 4: exportar vídeo anotado + PDF
+- [x] Fase 4: exportar vídeo anotado (MP4 con pausas y notas de voz), informe PDF y grabar revisión con voz
 - [ ] Fase 5: seguimiento de barra, pérdida de velocidad, reps
 - [ ] Fase 6: publicación + PWA
 - [ ] Fase 7 (opcional): esqueleto automático con IA (MediaPipe)
