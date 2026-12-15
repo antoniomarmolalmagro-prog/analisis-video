@@ -102,9 +102,24 @@ button:disabled { opacity: 0.4; cursor: default; }
   padding: 6px 8px; font-size: 16px; font-weight: 600; min-width: 180px;
 }
 .pista-herramienta {
-  position: absolute; left: 8px; bottom: 8px; right: 8px; max-width: 520px; pointer-events: none;
-  background: rgba(0,0,0,0.65); color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 13px;
+  display: flex; gap: 10px; align-items: center; justify-content: space-between;
+  background: #1f2328; color: #fff; padding: 6px 12px; font-size: 14px; min-height: 44px;
 }
+@media (pointer: coarse) {
+  .pista-herramienta { height: 72px; overflow: hidden; }
+}
+.pista-herramienta .consejo { font-size: 12.5px; color: #c9d1d9; margin-top: 2px; }
+.pista-herramienta button {
+  flex: none; background: #fff; color: #111; border: 0; border-radius: 6px;
+  padding: 6px 12px; font-weight: 600; min-height: 36px;
+}
+.solo-tactil { display: none; }
+@media (pointer: coarse) { .solo-tactil { display: block; } }
+.lupa {
+  position: absolute; z-index: 6; border-radius: 50%; border: 3px solid #fff;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5); pointer-events: none;
+}
+.etq-herr { display: none; }
 .chip-zoom {
   position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.65); color: #fff;
   border: 0; border-radius: 999px; padding: 6px 12px; font-size: 13px;
@@ -268,7 +283,9 @@ kbd { background: var(--fondo); border: 1px solid var(--borde); border-radius: 4
   .panel-notas, .panel-dibujos { overflow: visible; }
   .toolbar { gap: 6px 10px; }
   .toolbar .grupo { flex-wrap: wrap; }
-  .btn-herr { width: var(--toque); height: var(--toque); }
+  .btn-herr { width: auto; min-width: 52px; height: auto; min-height: 52px; padding: 4px 2px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .etq-herr { display: block; font-size: 10.5px; line-height: 1; color: var(--tenue); }
+  .btn-herr.activo .etq-herr { color: var(--acento); font-weight: 600; }
   .fila-controles { justify-content: center; }
   .tiempo-texto { text-align: center; }
   .velocidades { justify-content: center; }

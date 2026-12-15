@@ -43,11 +43,18 @@ export default function VideoStage({
   const punterosRef = useRef(new Map());
   const gestoRef = useRef(null);   // datos del pellizco/desplazamiento en curso
   const anguloRef = useRef(null);  // ángulo a medio marcar: { puntos, provisional }
+  const [pasoAngulo, setPasoAngulo] = useState(0); // cuántos puntos del ángulo se han marcado (0-2)
+  const lupaCanvasRef = useRef(null);
+  const [lupa, setLupa] = useState(null); // lupa bajo el dedo: { sx, sy, vx, vy }
+  const lupaRef = useRef(null);
+  lupaRef.current = lupa;
+
+  const cancelarAngulo = () => { anguloRef.current = null; setPasoAngulo(0); };
 
   // Al cambiar de herramienta se cancela el ángulo a medio marcar.
-  useEffect(() => { anguloRef.current = null; }, [herramienta]);
+  useEffect(() => { cancelarAngulo(); }, [herramienta]);
   useEffect(() => {
-    const esc = (e) => { if (e.key === 'Escape') anguloRef.current = null; };
+    const esc = (e) => { if (e.key === 'Escape') cancelarAngulo(); };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, []);
@@ -108,10 +115,45 @@ export default function VideoStage({
         const puntos = ang.provisional && ang.puntos.length < 3 ? [...ang.puntos, ang.provisional] : ang.puntos;
         dibujarAnotacion(ctx, { ...ang.base, puntos }, k, false, dv);
       }
+      pintarLupa(video, cv, dv);
     };
     pintar();
     return () => cancelAnimationFrame(id);
   }, [videoRef]);
+
+  // --- Lupa: amplía la zona bajo el dedo para colocar puntos con precisión ---
+  const AUMENTO = 3;
+  const TAM_LUPA = 120; // píxeles de pantalla
+  const pintarLupa = (video, cv, dv) => {
+    const l = lupaRef.current, lc = lupaCanvasRef.current;
+    if (!l || !lc) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (lc.width !== TAM_LUPA * dpr) { lc.width = TAM_LUPA * dpr; lc.height = TAM_LUPA * dpr; }
+    const c = lc.getContext('2d');
+    // Radio de la zona ampliada, en píxeles del vídeo.
+    const r = (TAM_LUPA / 2 / AUMENTO) * (dv.w / cv.getBoundingClientRect().width);
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, lc.width, lc.height);
+    c.drawImage(video, l.vx - r, l.vy - r, 2 * r, 2 * r, 0, 0, lc.width, lc.height);
+    const f = cv.width / dv.w; // del vídeo al lienzo de dibujo
+    c.drawImage(cv, (l.vx - r) * f, (l.vy - r) * f, 2 * r * f, 2 * r * f, 0, 0, lc.width, lc.height);
+    // Cruz central: ahí se colocará el punto.
+    const m = lc.width / 2;
+    c.strokeStyle = '#fff';
+    c.lineWidth = 1.5 * dpr;
+    c.beginPath();
+    c.moveTo(m - 14 * dpr, m); c.lineTo(m - 4 * dpr, m);
+    c.moveTo(m + 4 * dpr, m); c.lineTo(m + 14 * dpr, m);
+    c.moveTo(m, m - 14 * dpr); c.lineTo(m, m - 4 * dpr);
+    c.moveTo(m, m + 4 * dpr); c.lineTo(m, m + 14 * dpr);
+    c.stroke();
+  };
+  const moverLupa = (e) => {
+    if (e.pointerType !== 'touch') return;
+    const r = escenarioRef.current.getBoundingClientRect();
+    const [vx, vy] = aVideo(e);
+    setLupa({ sx: e.clientX - r.left, sy: e.clientY - r.top, vx, vy });
+  };
 
   // --- Conversión de coordenadas de pantalla a píxeles del vídeo ---
   const aVideo = (e) => {
@@ -209,6 +251,7 @@ export default function VideoStage({
         const indice = sel.puntos.findIndex((q) => Math.hypot(q[0] - x, q[1] - y) <= tol);
         if (indice >= 0) {
           arrastreRef.current = { id: sel.id, indice, origen: [x, y], original: sel.puntos, puntos: sel.puntos };
+          moverLupa(e);
           return;
         }
       }
@@ -218,8 +261,27 @@ export default function VideoStage({
       return;
     }
 
-    // Texto, ángulo y líneas de referencia se crean al soltar.
-    if (herramienta === 'texto' || herramienta === 'angulo' || HERRAMIENTAS_CLIC.includes(herramienta)) return;
+    if (herramienta === 'angulo') {
+      // Si no hay un ángulo a medias y se toca un punto del ángulo seleccionado, se ajusta ese punto.
+      const sel = vivo.current.anotaciones.find((a) => a.id === vivo.current.seleccion);
+      if (!anguloRef.current && sel && TIPOS_CON_PUNTOS.includes(sel.tipo) && esVisible(sel, videoRef.current.currentTime)) {
+        const tol = 22 * pxVideoPorPxPantalla();
+        const indice = sel.puntos.findIndex((q) => Math.hypot(q[0] - x, q[1] - y) <= tol);
+        if (indice >= 0) {
+          arrastreRef.current = { id: sel.id, indice, origen: [x, y], original: sel.puntos, puntos: sel.puntos };
+          moverLupa(e);
+          return;
+        }
+      }
+      // El punto se coloca al LEVANTAR el dedo: mientras se mantiene pulsado, la lupa ayuda a afinar.
+      if (anguloRef.current) anguloRef.current.provisional = [x, y];
+      moverLupa(e);
+      return;
+    }
+
+    // Texto y líneas de referencia se crean al soltar.
+    if (herramienta === 'texto' || HERRAMIENTAS_CLIC.includes(herramienta)) return;
+    if (herramienta === 'inclinacion') moverLupa(e);
 
     if (HERRAMIENTAS_DIBUJO.includes(herramienta)) {
       const t = videoRef.current.currentTime;
@@ -264,6 +326,7 @@ export default function VideoStage({
     }
 
     const [x, y] = aVideo(e);
+    if (lupaRef.current) moverLupa(e);
     const arr = arrastreRef.current;
     if (arr) {
       if (arr.indice != null) {
@@ -288,6 +351,7 @@ export default function VideoStage({
   const alSoltar = (e) => {
     const eraUnico = punterosRef.current.size === 1;
     punterosRef.current.delete(e.pointerId);
+    setLupa(null);
     const g = gestoRef.current;
     if (g) {
       // El gesto termina cuando se levantan todos los dedos.
@@ -308,9 +372,18 @@ export default function VideoStage({
       return;
     }
 
+    // Terminar de mover un dibujo o uno de sus puntos.
+    const arrPrevio = arrastreRef.current;
+    if (arrPrevio) {
+      arrastreRef.current = null;
+      if (arrPrevio.puntos !== arrPrevio.original) onMover(arrPrevio.id, arrPrevio.puntos);
+      return;
+    }
+
     if (herramienta === 'angulo') {
-      // Tres clics: extremo, VÉRTICE y otro extremo.
+      // Tres toques: extremo, VÉRTICE y otro extremo.
       const punto = aVideo(e);
+      if (e.type === 'pointercancel') return;
       if (!anguloRef.current) {
         anguloRef.current = {
           puntos: [],
@@ -319,11 +392,15 @@ export default function VideoStage({
         };
       }
       const ang = anguloRef.current;
+      if (ang.puntos.length === 0) onSeleccionar(null);
       ang.puntos.push(punto);
       ang.provisional = null;
+      setPasoAngulo(ang.puntos.length);
       if (ang.puntos.length === 3) {
-        anguloRef.current = null;
+        cancelarAngulo();
         onCrear({ ...ang.base, puntos: ang.puntos });
+        // Queda seleccionado para poder ajustar sus puntos al momento.
+        onSeleccionar(ang.base.id);
       }
       return;
     }
@@ -373,12 +450,20 @@ export default function VideoStage({
     });
   };
 
-  // Pista en pantalla mientras se marca un ángulo.
+  // Pista en pantalla, paso a paso, mientras se mide.
+  const PASOS_ANGULO = [
+    'Ángulo · paso 1 de 3: toca un extremo (p. ej. cadera)',
+    'Paso 2 de 3: toca el VÉRTICE, la articulación (p. ej. rodilla)',
+    'Paso 3 de 3: toca el otro extremo (p. ej. tobillo)',
+  ];
   const pistaAngulo = herramienta === 'angulo'
-    ? 'Ángulo: pulsa 3 puntos — extremo, VÉRTICE (articulación) y otro extremo. Esc cancela.'
+    ? PASOS_ANGULO[pasoAngulo]
     : herramienta === 'inclinacion'
-      ? 'Inclinación: arrastra a lo largo del segmento (tronco, tibia…). Se mide respecto a la vertical.'
+      ? 'Inclinación: arrastra a lo largo del tronco o la tibia (se mide respecto a la vertical)'
       : null;
+  const consejo = herramienta === 'angulo'
+    ? (pasoAngulo === 0 && seleccion ? 'Puedes arrastrar los puntos blancos del último ángulo para ajustarlo.' : 'Mantén el dedo y desliza para afinar con la lupa; el punto se pone al levantarlo.')
+    : null;
 
   const cursor = {
     mover: zoom.escala > 1 ? 'grab' : 'default',
@@ -388,6 +473,18 @@ export default function VideoStage({
   }[herramienta] || 'crosshair';
 
   return (
+    <>
+    {/* Pista de la herramienta: franja encima del vídeo para no tapar la imagen. */}
+    {pistaAngulo && (
+      <div className="pista-herramienta">
+        <div>
+          <strong>{pistaAngulo}</strong>
+          {consejo && <div className={pasoAngulo === 0 && seleccion ? 'consejo' : 'consejo solo-tactil'}>{consejo}</div>}
+        </div>
+        {/* El botón ocupa siempre su sitio (aunque esté oculto) para que el vídeo no se mueva entre toques. */}
+        <button onClick={cancelarAngulo} style={{ visibility: pasoAngulo > 0 ? 'visible' : 'hidden' }}>Cancelar</button>
+      </div>
+    )}
     <div className="escenario" ref={escenarioRef} onContextMenu={(e) => e.preventDefault()}>
       <div
         className="lienzo"
@@ -428,13 +525,25 @@ export default function VideoStage({
           onBlur={confirmarTexto}
         />
       )}
-      {pistaAngulo && <div className="pista-herramienta">{pistaAngulo}</div>}
+      {lupa && (
+        <canvas
+          ref={lupaCanvasRef}
+          className="lupa"
+          style={{
+            left: lupa.sx - TAM_LUPA / 2,
+            // Encima del dedo; si no cabe, debajo.
+            top: lupa.sy - TAM_LUPA - 50 < 0 ? lupa.sy + 50 : lupa.sy - TAM_LUPA - 50,
+            width: TAM_LUPA, height: TAM_LUPA,
+          }}
+        />
+      )}
       {zoom.escala > 1 && (
         <button className="chip-zoom" onClick={() => setZoom({ escala: 1, x: 0, y: 0 })} title="Quitar zoom (0)">
           {zoom.escala.toFixed(1)}× · Quitar zoom
         </button>
       )}
     </div>
+    </>
   );
 }
 

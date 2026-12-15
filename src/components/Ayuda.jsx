@@ -39,7 +39,11 @@ export default function Ayuda({ onCerrar }) {
           <li>Pellizca con dos dedos para hacer zoom y arrástralos para desplazarte.</li>
           <li>Con un dedo dibujas con la herramienta elegida.</li>
           <li>Usa «✋» para desplazar el vídeo con un dedo cuando tengas zoom.</li>
-          <li>Para ajustar un ángulo, elige «↖», toca el ángulo y arrastra sus puntos blancos.</li>
+          <li>
+            Medir un ángulo: pausa el vídeo, elige «∠ Ángulo» y toca 3 puntos: un extremo (cadera), el vértice (rodilla) y el
+            otro extremo (tobillo). Mantén el dedo pulsado y desliza para afinar con la lupa; el punto se coloca al levantarlo.
+          </li>
+          <li>Para ajustar un ángulo ya hecho, arrastra sus puntos blancos (con «∠ Ángulo» o con «↖ Ajustar»).</li>
         </ul>
         <button className="btn-primario" onClick={onCerrar}>Cerrar</button>
       </div>

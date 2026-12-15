@@ -2,19 +2,19 @@
 import React from 'react';
 
 export const HERRAMIENTAS = [
-  { id: 'seleccionar', icono: '↖', nombre: 'Seleccionar y mover', tecla: 'V' },
-  { id: 'mover', icono: '✋', nombre: 'Desplazar el vídeo con zoom', tecla: 'H' },
-  { id: 'libre', icono: '✎', nombre: 'Dibujo libre', tecla: 'P' },
-  { id: 'linea', icono: '╱', nombre: 'Línea', tecla: 'L' },
-  { id: 'flecha', icono: '➚', nombre: 'Flecha', tecla: 'F' },
-  { id: 'circulo', icono: '◯', nombre: 'Círculo / elipse', tecla: 'C' },
-  { id: 'rect', icono: '▭', nombre: 'Rectángulo', tecla: 'R' },
-  { id: 'texto', icono: 'T', nombre: 'Texto', tecla: 'T' },
-  { id: 'angulo', icono: '∠', nombre: 'Ángulo de 3 puntos (p. ej. cadera-rodilla-tobillo)', tecla: 'A' },
-  { id: 'inclinacion', icono: '⦣', nombre: 'Inclinación respecto a la vertical (tronco, tibia…)', tecla: 'K' },
-  { id: 'vertical', icono: '┆', nombre: 'Línea vertical de referencia', tecla: 'Y' },
-  { id: 'horizontal', icono: '┄', nombre: 'Línea horizontal de referencia', tecla: 'J' },
-  { id: 'borrar', icono: '⌫', nombre: 'Borrar (toca un dibujo)', tecla: 'E' },
+  { id: 'seleccionar', corto: 'Ajustar', icono: '↖', nombre: 'Seleccionar y mover', tecla: 'V' },
+  { id: 'mover', corto: 'Mover', icono: '✋', nombre: 'Desplazar el vídeo con zoom', tecla: 'H' },
+  { id: 'libre', corto: 'Lápiz', icono: '✎', nombre: 'Dibujo libre', tecla: 'P' },
+  { id: 'linea', corto: 'Línea', icono: '╱', nombre: 'Línea', tecla: 'L' },
+  { id: 'flecha', corto: 'Flecha', icono: '➚', nombre: 'Flecha', tecla: 'F' },
+  { id: 'circulo', corto: 'Círculo', icono: '◯', nombre: 'Círculo / elipse', tecla: 'C' },
+  { id: 'rect', corto: 'Rect.', icono: '▭', nombre: 'Rectángulo', tecla: 'R' },
+  { id: 'texto', corto: 'Texto', icono: 'T', nombre: 'Texto', tecla: 'T' },
+  { id: 'angulo', corto: 'Ángulo', icono: '∠', nombre: 'Ángulo de 3 puntos (p. ej. cadera-rodilla-tobillo)', tecla: 'A' },
+  { id: 'inclinacion', corto: 'Inclin.', icono: '⦣', nombre: 'Inclinación respecto a la vertical (tronco, tibia…)', tecla: 'K' },
+  { id: 'vertical', corto: 'Vertical', icono: '┆', nombre: 'Línea vertical de referencia', tecla: 'Y' },
+  { id: 'horizontal', corto: 'Horiz.', icono: '┄', nombre: 'Línea horizontal de referencia', tecla: 'J' },
+  { id: 'borrar', corto: 'Borrar', icono: '⌫', nombre: 'Borrar (toca un dibujo)', tecla: 'E' },
 ];
 
 export const COLORES = ['#ff3b30', '#ffcc00', '#34c759', '#00c7ff', '#2f6bff', '#ffffff', '#000000'];
@@ -34,7 +34,8 @@ export default function Toolbar({
             title={`${h.nombre} (${h.tecla})`}
             aria-label={h.nombre}
           >
-            {h.icono}
+            <span>{h.icono}</span>
+            <span className="etq-herr">{h.corto}</span>
           </button>
         ))}
       </div>
@@ -66,10 +67,14 @@ export default function Toolbar({
           onClick={onCuadricula}
           title="Cuadrícula: pulsa para cambiar el tamaño o quitarla (G)"
         >
-          #
+          <span>#</span><span className="etq-herr">Cuadríc.</span>
         </button>
-        <button className="btn-herr" onClick={onDeshacer} disabled={!puedeDeshacer} title="Deshacer (Ctrl+Z)">↶</button>
-        <button className="btn-herr" onClick={onRehacer} disabled={!puedeRehacer} title="Rehacer (Ctrl+Y)">↷</button>
+        <button className="btn-herr" onClick={onDeshacer} disabled={!puedeDeshacer} title="Deshacer (Ctrl+Z)">
+          <span>↶</span><span className="etq-herr">Deshacer</span>
+        </button>
+        <button className="btn-herr" onClick={onRehacer} disabled={!puedeRehacer} title="Rehacer (Ctrl+Y)">
+          <span>↷</span><span className="etq-herr">Rehacer</span>
+        </button>
       </div>
     </div>
   );
