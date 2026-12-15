@@ -8,6 +8,9 @@ import AnnotationsPanel from './components/AnnotationsPanel.jsx';
 import Ayuda from './components/Ayuda.jsx';
 import Comparar from './components/Comparar.jsx';
 import CarreraPanel from './components/CarreraPanel.jsx';
+import Inicio from './components/Inicio.jsx';
+import FichaCliente from './components/FichaCliente.jsx';
+import { abrirAnalisis, guardarAnalisisCarpeta } from './lib/carpeta.js';
 import { CARRERA_VACIA, ETIQUETAS_CARRERA_POR_DEFECTO, calcularCarrera } from './lib/carrera.js';
 import { useHistorial } from './hooks/useHistorial.js';
 import {
@@ -17,6 +20,8 @@ import {
 // Documento del análisis: tipo ('fuerza' | 'carrera'), dibujos, notas y datos de carrera.
 const DOC_VACIO = { tipo: 'fuerza', anotaciones: [], notas: [], carrera: CARRERA_VACIA };
 const FPS_OPCIONES = [24, 25, 30, 50, 60, 120, 240];
+// Completa documentos guardados con versiones anteriores (sin tipo o sin datos de carrera).
+const normalizar = (d) => ({ ...DOC_VACIO, ...d, carrera: { ...CARRERA_VACIA, ...(d?.carrera || {}) } });
 
 export default function App() {
   // ---------- Vídeo ----------
@@ -62,6 +67,10 @@ export default function App() {
   const [verAyuda, setVerAyuda] = useState(false);
   const [comparando, setComparando] = useState(false);
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
+  // ---------- Clientes y carpeta (Fase 3) ----------
+  const [cliente, setCliente] = useState(null); // ficha de cliente abierta
+  const [analisisCarpeta, setAnalisisCarpeta] = useState(null); // análisis abierto desde la carpeta
+  const [estadoGuardado, setEstadoGuardado] = useState(null); // 'guardando' | 'guardado' | 'error'
   const textareaNotaRef = useRef(null);
   const inputArchivoRef = useRef(null);
 
@@ -76,8 +85,12 @@ export default function App() {
   // =====================================================================
   // Abrir un vídeo
   // =====================================================================
-  const abrirArchivo = (file) => {
+  // opciones.datos = contenido de analisis.json cuando el vídeo viene de la carpeta de un cliente.
+  const abrirArchivo = (file, opciones = {}) => {
     if (!file) return;
+    const { datos = null, analisis = null } = opciones;
+    setAnalisisCarpeta(analisis);
+    setEstadoGuardado(null);
     if (url) URL.revokeObjectURL(url);
     setArchivo(file);
     setUrl(URL.createObjectURL(file));
@@ -92,18 +105,35 @@ export default function App() {
     muestrasFps.current = [];
     // Recuperar el trabajo anterior sobre este mismo vídeo, si lo hay.
     const previo = cargarAnalisis(claveVideo(file));
-    if (previo?.doc) {
-      // Los análisis guardados antes de la Fase 2B no tienen tipo ni datos de carrera.
-      reiniciar({ ...DOC_VACIO, ...previo.doc, carrera: { ...CARRERA_VACIA, ...(previo.doc.carrera || {}) } });
-      setEntrada(previo.entrada ?? null);
-      setSalida(previo.salida ?? null);
-      mostrarAviso('Se ha recuperado el trabajo anterior sobre este vídeo.');
+    // Si viene de la carpeta, manda la carpeta... salvo que la copia del navegador sea más reciente
+    // (por ejemplo, si se cerró la pestaña antes de que terminara de guardarse en la carpeta).
+    const fechaCarpeta = datos ? datos.actualizado || datos.creado || '' : '';
+    const usarNavegador = previo?.doc && (!datos || (previo.guardado || '') > fechaCarpeta);
+    const fuente = usarNavegador ? previo : datos;
+    if (fuente?.doc) {
+      reiniciar(normalizar(fuente.doc));
+      setEntrada(fuente.entrada ?? null);
+      setSalida(fuente.salida ?? null);
+      if (!datos) mostrarAviso('Se ha recuperado el trabajo anterior sobre este vídeo.');
     } else {
       reiniciar(DOC_VACIO);
       setEntrada(null);
       setSalida(null);
     }
     setBucle(false);
+    // Lo que acaba de leerse de la carpeta no hace falta volver a escribirlo.
+    ultimoGuardado.current = datos && !usarNavegador ? JSON.stringify({ doc: normalizar(datos.doc), entrada: datos.entrada ?? null, salida: datos.salida ?? null }) : null;
+    if (datos) setPestaña(normalizar(fuente?.doc || DOC_VACIO).tipo === 'carrera' ? 'carrera' : 'notas');
+  };
+
+  // Abrir un análisis guardado en la carpeta de un cliente.
+  const abrirDesdeCarpeta = async (a) => {
+    try {
+      const { archivo: f, datos } = await abrirAnalisis(a);
+      abrirArchivo(f, { datos, analisis: a });
+    } catch (e) {
+      mostrarAviso(e?.message || 'No se ha podido abrir el análisis.');
+    }
   };
 
   // Guardado automático en el navegador (medio segundo después del último cambio).
@@ -120,6 +150,41 @@ export default function App() {
     window.addEventListener('pagehide', alSalir);
     return () => window.removeEventListener('pagehide', alSalir);
   }, []);
+
+  // Guardado automático en la carpeta del cliente (1 s después del último cambio).
+  // Los guardados van en fila, uno detrás de otro, para que nunca se pisen.
+  const colaGuardado = useRef(Promise.resolve());
+  const ultimoGuardado = useRef(null);
+  const guardarEnCarpeta = useCallback((a, datos) => {
+    const texto = JSON.stringify(datos);
+    if (texto === ultimoGuardado.current) return colaGuardado.current;
+    ultimoGuardado.current = texto;
+    setEstadoGuardado('guardando');
+    colaGuardado.current = colaGuardado.current
+      .then(() => guardarAnalisisCarpeta(a, datos.doc, datos.entrada, datos.salida))
+      .then(() => setEstadoGuardado('guardado'))
+      .catch(() => { ultimoGuardado.current = null; setEstadoGuardado('error'); });
+    return colaGuardado.current;
+  }, []);
+  useEffect(() => {
+    if (!analisisCarpeta || !archivo) return;
+    const t = setTimeout(() => guardarEnCarpeta(analisisCarpeta, { doc, entrada, salida }), 1000);
+    return () => clearTimeout(t);
+  }, [analisisCarpeta, archivo, doc, entrada, salida, guardarEnCarpeta]);
+
+  // Cerrar el vídeo y volver a la ficha del cliente (o al inicio), guardando antes lo pendiente.
+  const cerrarVideo = async () => {
+    videoRef.current?.pause();
+    if (archivo) guardarAnalisis(claveVideo(archivo), { doc, entrada, salida });
+    if (analisisCarpeta) await guardarEnCarpeta(analisisCarpeta, { doc, entrada, salida });
+    if (url) URL.revokeObjectURL(url);
+    setUrl(null);
+    setArchivo(null);
+    setAnalisisCarpeta(null);
+    setEstadoGuardado(null);
+    setPlantillaActiva(null);
+    setComparando(false);
+  };
 
   // =====================================================================
   // Reproducción
@@ -379,7 +444,7 @@ export default function App() {
     e.preventDefault();
     setArrastrandoArchivo(false);
     const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(x.name));
-    if (f) abrirArchivo(f);
+    if (f && !cliente) abrirArchivo(f);
   };
 
   // =====================================================================
@@ -405,8 +470,20 @@ export default function App() {
       {selectorArchivo}
 
       <header className="cabecera">
+        {url && !comparando && (
+          <button className="btn-sec" onClick={cerrarVideo}>← {cliente ? 'Ficha' : 'Inicio'}</button>
+        )}
         <strong className="titulo">Análisis de vídeo</strong>
-        {archivo && <span className="nombre-archivo" title={archivo.name}>{archivo.name}</span>}
+        {analisisCarpeta ? (
+          <span className="nombre-archivo" title={archivo?.name}>
+            {cliente?.nombre} · {analisisCarpeta.ejercicio} · {analisisCarpeta.fecha}
+          </span>
+        ) : archivo && <span className="nombre-archivo" title={archivo.name}>{archivo.name}</span>}
+        {analisisCarpeta && estadoGuardado && (
+          <span className={'estado-guardado ' + estadoGuardado} role="status">
+            {estadoGuardado === 'guardando' ? 'Guardando…' : estadoGuardado === 'guardado' ? 'Guardado en la carpeta ✓' : '⚠ No se pudo guardar en la carpeta'}
+          </span>
+        )}
         {url && !comparando && (
           <div className="grupo selector-tipo" role="group" aria-label="Tipo de análisis">
             <button className={'btn-sec' + (!esCarrera ? ' activo-sec' : '')} onClick={() => cambiarTipo('fuerza')}>Fuerza</button>
@@ -418,7 +495,7 @@ export default function App() {
           <button className="btn-sec" onClick={() => setComparando(false)}>← Volver al análisis</button>
         ) : (
           <>
-            {url && <button className="btn-sec" onClick={() => inputArchivoRef.current.click()}>Abrir otro vídeo</button>}
+            {url && !analisisCarpeta && <button className="btn-sec" onClick={() => inputArchivoRef.current.click()}>Abrir otro vídeo</button>}
             <button className="btn-sec" onClick={() => { videoRef.current?.pause(); setComparando(true); }}>Comparar vídeos</button>
           </>
         )}
@@ -428,7 +505,17 @@ export default function App() {
       {/* El análisis se oculta (sin cerrarse) mientras se comparan vídeos, para no perder su estado. */}
       {comparando && <Comparar archivoActual={archivo} onCerrar={() => setComparando(false)} />}
       {!url ? (
-        !comparando && <Bienvenida onAbrir={() => inputArchivoRef.current.click()} />
+        !comparando && (cliente ? (
+          <FichaCliente
+            cliente={cliente}
+            docVacio={DOC_VACIO}
+            onVolver={() => setCliente(null)}
+            onAbrirAnalisis={abrirDesdeCarpeta}
+            onClienteCambiado={setCliente}
+          />
+        ) : (
+          <Inicio onAbrirCliente={setCliente} onAbrirSuelto={() => inputArchivoRef.current.click()} />
+        ))
       ) : (
         <main className="principal" style={comparando ? { display: 'none' } : undefined}>
           <section className="zona-video">
@@ -553,17 +640,6 @@ export default function App() {
 
       {aviso && <div className="aviso" role="status">{aviso}</div>}
       {verAyuda && <Ayuda onCerrar={() => setVerAyuda(false)} />}
-    </div>
-  );
-}
-
-function Bienvenida({ onAbrir }) {
-  return (
-    <div className="bienvenida">
-      <h1>Analiza un vídeo de entrenamiento</h1>
-      <p>Abre un vídeo de tu ordenador o de tu móvil. Nada se sube a internet: todo ocurre en este navegador.</p>
-      <button className="btn-primario grande" onClick={onAbrir}>Abrir vídeo</button>
-      <p className="tenue">En el ordenador también puedes arrastrar el vídeo a esta ventana.</p>
     </div>
   );
 }

@@ -6,7 +6,7 @@ App web personal para analizar vídeos de series de fuerza: reproductor preciso,
 - [x] Fase 1: reproductor + dibujo + notas
 - [x] Fase 2: ángulos, inclinación, líneas de referencia, cuadrícula, comparación de vídeos, notas de voz y dictado
 - [x] Fase 2B: módulo de carrera (overstriding, cadencia, plantillas de ángulos, tiempos de contacto/vuelo)
-- [ ] Fase 3: carpeta local + clientes + historial
+- [x] Fase 3: carpeta local (Chrome/Edge de ordenador), fichas de clientes, historial, evolución y seguimiento de correcciones
 - [ ] Fase 4: exportar vídeo anotado + PDF
 - [ ] Fase 5: seguimiento de barra, pérdida de velocidad, reps
 - [ ] Fase 6: publicación + PWA
@@ -23,4 +23,16 @@ App web personal para analizar vídeos de series de fuerza: reproductor preciso,
 npm install
 npm run dev      # servidor local en http://localhost:5173
 npm run build    # genera la carpeta dist/ para publicar
+```
+
+## Estructura de la carpeta de clientes (Fase 3)
+
+```
+<carpeta elegida>/
+  Ana Pérez/
+    cliente.json                 ← ficha: nombre, notas, disciplinas
+    2026-11-01_sentadilla/
+      video.mp4                  ← copia del vídeo original
+      analisis.json              ← dibujos, notas, datos de carrera y resumen
+      audios/<id>.webm           ← notas de voz
 ```
