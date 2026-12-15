@@ -101,6 +101,10 @@ button:disabled { opacity: 0.4; cursor: default; }
   background: rgba(0,0,0,0.7); border: 2px solid #fff; border-radius: 6px;
   padding: 6px 8px; font-size: 16px; font-weight: 600; min-width: 180px;
 }
+.pista-herramienta {
+  position: absolute; left: 8px; bottom: 8px; right: 8px; max-width: 520px; pointer-events: none;
+  background: rgba(0,0,0,0.65); color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 13px;
+}
 .chip-zoom {
   position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.65); color: #fff;
   border: 0; border-radius: 999px; padding: 6px 12px; font-size: 13px;
@@ -204,6 +208,40 @@ button:disabled { opacity: 0.4; cursor: default; }
 .dibujo .acciones .btn-sec { padding: 4px 8px; min-height: 30px; font-size: 12px; }
 .muestra { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 1px solid var(--borde); }
 
+/* ----- Voz ----- */
+.botones-voz { justify-content: flex-start; }
+.btn-sec.grabando { background: var(--principal); color: #fff; border-color: var(--principal); animation: latido 1.2s infinite; }
+@keyframes latido { 50% { opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { .btn-sec.grabando { animation: none; } }
+.audio-nuevo audio { height: 36px; flex: 1; min-width: 0; }
+.error-texto { color: var(--principal); font-size: 13px; margin: 0; }
+.btn-audio {
+  align-self: flex-start; border: 1px solid var(--borde); background: var(--acento-suave); color: var(--acento);
+  border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 600;
+}
+
+/* ----- Comparación ----- */
+.comparar { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--superficie); }
+.comparar-barra { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--borde); }
+.btn-sec.activo-sec { background: var(--acento-suave); border-color: var(--acento); color: var(--acento); }
+.comparar-escena { flex: 1; min-height: 240px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 4px; background: #111; position: relative; }
+.comparar-escena.modo-superpuesto { display: block; }
+.comparar-panel { position: relative; overflow: hidden; min-height: 0; touch-action: none; }
+.modo-superpuesto .comparar-panel { position: absolute; inset: 0; }
+.modo-superpuesto .panel-1 { cursor: move; }
+.comparar-panel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.letra-video { position: absolute; top: 6px; left: 8px; z-index: 2; background: rgba(0,0,0,0.6); color: #fff; border-radius: 6px; padding: 2px 8px; font-weight: 700; }
+.modo-superpuesto .panel-1 .letra-video { left: 44px; }
+.comparar-vacio { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: #ddd; text-align: center; padding: 12px; }
+.comparar-slots { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; padding: 8px 12px; border-top: 1px solid var(--borde); }
+.comparar-slot { display: flex; flex-direction: column; gap: 4px; }
+.comparar-slot .fila { justify-content: flex-start; }
+.barra-slot, .comparar-comun input { width: 100%; }
+.comparar-comun { display: flex; gap: 8px; align-items: center; padding: 0 12px 6px; }
+.comparar-controles { padding: 6px 12px; border-top: 1px solid var(--borde); }
+.comparar-ayuda { padding: 0 12px 10px; }
+.tiempo-mini { font-variant-numeric: tabular-nums; font-size: 12.5px; }
+
 /* ----- Error de formato ----- */
 .error-formato { flex: 1; overflow-y: auto; padding: 24px; max-width: 640px; margin: 0 auto; }
 .error-formato li { margin-bottom: 8px; }
@@ -237,4 +275,6 @@ kbd { background: var(--fondo); border: 1px solid var(--borde); border-radius: 4
   .btn-vel { height: 40px; min-width: 44px; }
   .pista-fps { display: none; }
   .nombre-archivo { display: none; }
+  .comparar-escena { flex: none; height: 52dvh; }
+  .comparar-slots { grid-template-columns: minmax(0,1fr); }
 }

@@ -5,9 +5,10 @@
 // El grosor y el tamaño del texto se guardan en "unidades" relativas a un vídeo de 720p,
 // y se escalan con factorEscala() para que se vean igual en vídeos de cualquier resolución.
 
-/** Factor de escala para grosores y textos según la resolución del vídeo. */
+/** Factor de escala para grosores y textos según la resolución del vídeo
+ *  (basado en el lado largo, para que se lean igual en vídeos verticales y horizontales). */
 export function factorEscala(anchoVideo, altoVideo) {
-  return Math.max(0.5, Math.min(anchoVideo, altoVideo) / 720);
+  return Math.max(0.5, Math.max(anchoVideo, altoVideo) / 700);
 }
 
 /** ¿Debe verse esta anotación en el instante t? (fin = null significa "hasta el final") */
@@ -16,8 +17,8 @@ export function esVisible(a, t) {
   return t >= a.inicio - margen && (a.fin == null || t <= a.fin + margen);
 }
 
-/** Dibuja una anotación. k = factorEscala. */
-export function dibujarAnotacion(ctx, a, k, seleccionada = false) {
+/** Dibuja una anotación. k = factorEscala; dims = { w, h } resolución del vídeo. */
+export function dibujarAnotacion(ctx, a, k, seleccionada = false, dims = { w: 0, h: 0 }) {
   const p = a.puntos;
   if (!p || p.length === 0) return;
   const grosor = a.grosor * k;
@@ -81,12 +82,94 @@ export function dibujarAnotacion(ctx, a, k, seleccionada = false) {
       lineas.forEach((l, i) => ctx.fillText(l, p[0][0], p[0][1] + i * tam * 1.2));
       break;
     }
+    case 'angulo': {
+      // p[0] y p[2] son los extremos; p[1] es el vértice (por ejemplo cadera - RODILLA - tobillo).
+      ctx.beginPath();
+      ctx.moveTo(p[0][0], p[0][1]);
+      for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]);
+      ctx.stroke();
+      p.forEach((q) => dibujarPunto(ctx, q, grosor));
+      if (p.length === 3) {
+        const grados = anguloTresPuntos(p[0], p[1], p[2]);
+        const a1 = Math.atan2(p[0][1] - p[1][1], p[0][0] - p[1][0]);
+        const a2 = Math.atan2(p[2][1] - p[1][1], p[2][0] - p[1][0]);
+        const radio = Math.min(dist(p[0], p[1]), dist(p[2], p[1])) * 0.35;
+        dibujarArco(ctx, p[1], radio, a1, a2, grosor);
+        // Etiqueta en la bisectriz, por fuera del arco.
+        const bis = anguloBisectriz(a1, a2);
+        etiqueta(ctx, `${Math.round(grados)}°`, p[1][0] + Math.cos(bis) * (radio + 26 * k), p[1][1] + Math.sin(bis) * (radio + 26 * k), k, a.color);
+      }
+      break;
+    }
+    case 'inclinacion': {
+      // Segmento y su ángulo respecto a la vertical (tronco, tibia...).
+      const [a0, a1] = [p[0], p[p.length - 1]];
+      ctx.beginPath();
+      ctx.moveTo(a0[0], a0[1]);
+      ctx.lineTo(a1[0], a1[1]);
+      ctx.stroke();
+      dibujarPunto(ctx, a0, grosor);
+      dibujarPunto(ctx, a1, grosor);
+      // La referencia vertical sale del punto más bajo (mayor y).
+      const base = a0[1] >= a1[1] ? a0 : a1;
+      const otro = base === a0 ? a1 : a0;
+      const largo = dist(a0, a1);
+      if (largo > 1) {
+        ctx.save();
+        ctx.setLineDash([6 * k, 5 * k]);
+        ctx.lineWidth = Math.max(1, grosor * 0.6);
+        ctx.beginPath();
+        ctx.moveTo(base[0], base[1]);
+        ctx.lineTo(base[0], base[1] - largo);
+        ctx.stroke();
+        ctx.restore();
+        const grados = inclinacionVertical(a0, a1);
+        const aVert = -Math.PI / 2;
+        const aSeg = Math.atan2(otro[1] - base[1], otro[0] - base[0]);
+        dibujarArco(ctx, base, largo * 0.3, aVert, aSeg, grosor);
+        const bis = anguloBisectriz(aVert, aSeg);
+        etiqueta(ctx, `${Math.round(grados)}°`, base[0] + Math.cos(bis) * (largo * 0.3 + 26 * k), base[1] + Math.sin(bis) * (largo * 0.3 + 26 * k), k, a.color);
+      }
+      break;
+    }
+    case 'vertical': {
+      ctx.setLineDash([10 * k, 6 * k]);
+      ctx.beginPath();
+      ctx.moveTo(p[0][0], 0);
+      ctx.lineTo(p[0][0], dims.h);
+      ctx.stroke();
+      break;
+    }
+    case 'horizontal': {
+      ctx.setLineDash([10 * k, 6 * k]);
+      ctx.beginPath();
+      ctx.moveTo(0, p[0][1]);
+      ctx.lineTo(dims.w, p[0][1]);
+      ctx.stroke();
+      break;
+    }
     default:
       break;
   }
 
   if (seleccionada) {
-    const c = cajaAnotacion(ctx, a, k);
+    ctx.setLineDash([]);
+    if (TIPOS_CON_PUNTOS.includes(a.tipo)) {
+      // Asas blancas en cada punto: se pueden arrastrar para ajustar.
+      ctx.shadowBlur = 0;
+      for (const q of p) {
+        ctx.beginPath();
+        ctx.arc(q[0], q[1], 7 * k, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 2 * k;
+        ctx.strokeStyle = '#2563eb';
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+    const c = cajaAnotacion(ctx, a, k, dims);
     ctx.shadowBlur = 0;
     ctx.setLineDash([6 * k, 4 * k]);
     ctx.lineWidth = 1.5 * k;
@@ -95,6 +178,79 @@ export function dibujarAnotacion(ctx, a, k, seleccionada = false) {
     ctx.strokeRect(c.x0 - m, c.y0 - m, c.x1 - c.x0 + 2 * m, c.y1 - c.y0 + 2 * m);
   }
   ctx.restore();
+}
+
+/** Tipos cuyos puntos se pueden arrastrar uno a uno con la herramienta Seleccionar. */
+export const TIPOS_CON_PUNTOS = ['linea', 'flecha', 'angulo', 'inclinacion'];
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** Ángulo (0–180°) en el vértice b formado por los puntos a-b-c. */
+export function anguloTresPuntos(a, b, c) {
+  const v1 = [a[0] - b[0], a[1] - b[1]];
+  const v2 = [c[0] - b[0], c[1] - b[1]];
+  const n = Math.hypot(...v1) * Math.hypot(...v2);
+  if (!n) return 0;
+  const cos = Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / n));
+  return (Math.acos(cos) * 180) / Math.PI;
+}
+
+/** Inclinación (0–90°) de un segmento respecto a la vertical. */
+export function inclinacionVertical(a, b) {
+  const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
+  return (Math.atan2(dx, dy) * 180) / Math.PI;
+}
+
+/** Ángulo de la bisectriz del arco más corto entre a1 y a2. */
+function anguloBisectriz(a1, a2) {
+  let d = a2 - a1;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return a1 + d / 2;
+}
+
+function dibujarArco(ctx, centro, radio, a1, a2, grosor) {
+  let d = a2 - a1;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  ctx.save();
+  ctx.lineWidth = Math.max(1, grosor * 0.6);
+  ctx.beginPath();
+  ctx.arc(centro[0], centro[1], Math.max(radio, 4), a1, a1 + d, d < 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function dibujarPunto(ctx, q, grosor) {
+  ctx.beginPath();
+  ctx.arc(q[0], q[1], Math.max(3, grosor * 0.9), 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Texto con fondo oscuro, centrado en (x, y). */
+function etiqueta(ctx, texto, x, y, k, color) {
+  const tam = 24 * k;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.font = `700 ${tam}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const w = ctx.measureText(texto).width + tam * 0.6;
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - w / 2, y - tam * 0.7, w, tam * 1.4, tam * 0.3);
+  else ctx.rect(x - w / 2, y - tam * 0.7, w, tam * 1.4);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.fillText(texto, x, y);
+  ctx.restore();
+}
+
+/** Valor medido de una anotación de ángulo, en grados (o null). */
+export function valorAngulo(a) {
+  if (a.tipo === 'angulo' && a.puntos.length === 3) return anguloTresPuntos(...a.puntos);
+  if (a.tipo === 'inclinacion') return inclinacionVertical(a.puntos[0], a.puntos[a.puntos.length - 1]);
+  return null;
 }
 
 function dibujarPuntaFlecha(ctx, desde, hasta, grosor) {
@@ -109,8 +265,10 @@ function dibujarPuntaFlecha(ctx, desde, hasta, grosor) {
 }
 
 /** Rectángulo que ocupa una anotación (para seleccionar y borrar). */
-export function cajaAnotacion(ctx, a, k) {
+export function cajaAnotacion(ctx, a, k, dims = { w: 0, h: 0 }) {
   const p = a.puntos;
+  if (a.tipo === 'vertical') return { x0: p[0][0], y0: 0, x1: p[0][0], y1: dims.h };
+  if (a.tipo === 'horizontal') return { x0: 0, y0: p[0][1], x1: dims.w, y1: p[0][1] };
   if (a.tipo === 'texto') {
     const tam = (a.tamano || 28) * k;
     ctx.save();
@@ -145,10 +303,20 @@ export function tocaAnotacion(ctx, a, k, x, y, tolerancia) {
       }
       return false;
     case 'linea':
-    case 'flecha': {
+    case 'flecha':
+    case 'inclinacion': {
       const a0 = p[0], a1 = p[p.length - 1];
       return distSegmento(x, y, a0[0], a0[1], a1[0], a1[1]) <= tol;
     }
+    case 'angulo':
+      for (let i = 1; i < p.length; i++) {
+        if (distSegmento(x, y, p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]) <= tol) return true;
+      }
+      return false;
+    case 'vertical':
+      return Math.abs(x - p[0][0]) <= tol;
+    case 'horizontal':
+      return Math.abs(y - p[0][1]) <= tol;
     case 'rect': {
       const a0 = p[0], a1 = p[p.length - 1];
       const lados = [
@@ -182,4 +350,8 @@ export const NOMBRES_TIPO = {
   circulo: 'Círculo',
   rect: 'Rectángulo',
   texto: 'Texto',
+  angulo: 'Ángulo',
+  inclinacion: 'Inclinación respecto a la vertical',
+  vertical: 'Línea vertical',
+  horizontal: 'Línea horizontal',
 };

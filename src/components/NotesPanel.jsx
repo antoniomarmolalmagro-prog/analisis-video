@@ -1,7 +1,10 @@
 // Panel de notas con marca de tiempo, etiquetas rápidas y prioridad.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { formatTime, uid } from '../lib/time.js';
 import { ETIQUETAS_POR_DEFECTO } from '../lib/storage.js';
+import { guardarAudio, leerAudio } from '../lib/audioDB.js';
+import { useGrabadora } from '../hooks/useGrabadora.js';
+import { useDictado } from '../hooks/useDictado.js';
 
 export const PRIORIDADES = [
   { id: 'principal', nombre: 'Corrección principal', corto: 'Principal' },
@@ -18,6 +21,53 @@ export default function NotesPanel({
   const [marcadas, setMarcadas] = useState([]);
   const [editandoEtiquetas, setEditandoEtiquetas] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
+  const [audioNuevo, setAudioNuevo] = useState(null); // { blob, url, duracion } pendiente de añadir
+
+  // --- Micrófono: notas de voz ---
+  const grabadora = useGrabadora();
+  const alternarGrabacion = async () => {
+    if (grabadora.estado === 'grabando') {
+      const duracion = grabadora.segundos;
+      const blob = await grabadora.parar();
+      if (blob && blob.size) setAudioNuevo({ blob, url: URL.createObjectURL(blob), duracion });
+    } else {
+      onPausar();
+      dictado.parar();
+      grabadora.empezar();
+    }
+  };
+
+  // --- Dictado: la voz se escribe en el cuadro de texto ---
+  const dictado = useDictado((frase) => setTexto((t) => (t ? t.replace(/\s*$/, ' ') : '') + frase));
+  const alternarDictado = () => {
+    if (dictado.escuchando) dictado.parar();
+    else { onPausar(); dictado.empezar(); }
+  };
+
+  // --- Reproducción de las notas de voz ya guardadas ---
+  // Se preparan por adelantado para que en el iPhone suenen nada más pulsar.
+  const [urlsAudio, setUrlsAudio] = useState({});
+  const reproductor = useRef(null);
+  useEffect(() => {
+    notas.forEach((n) => {
+      if (n.audioId && !urlsAudio[n.audioId]) {
+        leerAudio(n.audioId).then((blob) => {
+          if (blob) setUrlsAudio((u) => ({ ...u, [n.audioId]: URL.createObjectURL(blob) }));
+        });
+      }
+    });
+  }, [notas, urlsAudio]);
+  const reproducir = (n) => {
+    const url = urlsAudio[n.audioId];
+    if (!url) return;
+    reproductor.current?.pause();
+    reproductor.current = new Audio(url);
+    reproductor.current.play().catch(() => {});
+  };
+  const abrirNota = (n) => {
+    onIr(n.tiempo);
+    if (n.audioId) reproducir(n);
+  };
 
   const alternarEtiqueta = (et) => {
     setMarcadas((m) => (m.includes(et) ? m.filter((x) => x !== et) : [...m, et]));
@@ -25,11 +75,26 @@ export default function NotesPanel({
     if (/bien/i.test(et)) setPrioridad('positivo');
   };
 
-  const añadir = () => {
-    if (!texto.trim() && marcadas.length === 0) return;
-    onAñadir({ id: uid(), tiempo, texto: texto.trim(), etiquetas: marcadas, prioridad });
+  const hayContenido = texto.trim() || marcadas.length > 0 || audioNuevo;
+  const añadir = async () => {
+    if (!hayContenido) return;
+    const nota = { id: uid(), tiempo, texto: texto.trim(), etiquetas: marcadas, prioridad };
+    if (audioNuevo) {
+      nota.audioId = 'audio-' + nota.id;
+      nota.duracionAudio = audioNuevo.duracion;
+      try {
+        await guardarAudio(nota.audioId, audioNuevo.blob);
+        setUrlsAudio((u) => ({ ...u, [nota.audioId]: audioNuevo.url }));
+      } catch {
+        // Si el navegador no deja guardar el audio, la nota se añade igualmente sin él.
+        delete nota.audioId;
+        delete nota.duracionAudio;
+      }
+    }
+    onAñadir(nota);
     setTexto('');
     setMarcadas([]);
+    setAudioNuevo(null);
   };
 
   const ordenadas = [...notas].sort((a, b) => a.tiempo - b.tiempo);
@@ -76,10 +141,39 @@ export default function NotesPanel({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) añadir();
           }}
-          placeholder="Escribe la corrección (opcional si marcas una etiqueta)…"
+          placeholder="Escribe la corrección (opcional si marcas una etiqueta o grabas audio)…"
           rows={2}
         />
-        <button className="btn-primario" onClick={añadir} disabled={!texto.trim() && marcadas.length === 0}>
+
+        <div className="fila botones-voz">
+          {grabadora.disponible && (
+            <button
+              className={'btn-sec' + (grabadora.estado === 'grabando' ? ' grabando' : '')}
+              onClick={alternarGrabacion}
+              title="Graba una nota de voz que sonará al pulsar la nota"
+            >
+              {grabadora.estado === 'grabando' ? `■ Parar (${formatTime(grabadora.segundos, 0)})` : '🎙️ Nota de voz'}
+            </button>
+          )}
+          {dictado.disponible && (
+            <button
+              className={'btn-sec' + (dictado.escuchando ? ' grabando' : '')}
+              onClick={alternarDictado}
+              title="Habla y el texto se escribirá solo"
+            >
+              {dictado.escuchando ? '■ Parar dictado' : '🗣️ Dictar'}
+            </button>
+          )}
+        </div>
+        {(grabadora.error || dictado.error) && <p className="error-texto">{grabadora.error || dictado.error}</p>}
+        {audioNuevo && (
+          <div className="fila audio-nuevo">
+            <audio src={audioNuevo.url} controls />
+            <button className="btn-sec peligro" onClick={() => setAudioNuevo(null)}>Quitar audio</button>
+          </div>
+        )}
+
+        <button className="btn-primario" onClick={añadir} disabled={!hayContenido}>
           + Añadir nota en {formatTime(tiempo)}
         </button>
       </div>
@@ -98,10 +192,10 @@ export default function NotesPanel({
             />
           ) : (
             <div key={n.id} className={`nota prio-borde-${n.prioridad}`}>
-              <button className="nota-tiempo" onClick={() => onIr(n.tiempo)} title="Ir a este momento">
+              <button className="nota-tiempo" onClick={() => abrirNota(n)} title="Ir a este momento">
                 {formatTime(n.tiempo)}
               </button>
-              <div className="nota-cuerpo" onClick={() => onIr(n.tiempo)}>
+              <div className="nota-cuerpo" onClick={() => abrirNota(n)}>
                 <div className="nota-prio">{PRIORIDADES.find((p) => p.id === n.prioridad)?.nombre}</div>
                 {n.etiquetas.length > 0 && (
                   <div className="nota-etiquetas">
@@ -109,6 +203,15 @@ export default function NotesPanel({
                   </div>
                 )}
                 {n.texto && <div className="nota-texto">{n.texto}</div>}
+                {n.audioId && (
+                  <button
+                    className="btn-audio"
+                    onClick={(e) => { e.stopPropagation(); reproducir(n); }}
+                    disabled={!urlsAudio[n.audioId]}
+                  >
+                    ▶ Nota de voz {n.duracionAudio ? `(${formatTime(n.duracionAudio, 0)})` : ''}
+                  </button>
+                )}
               </div>
               <div className="nota-acciones">
                 <button onClick={() => setEditandoId(n.id)} title="Editar">✎</button>
@@ -126,6 +229,7 @@ function EdicionNota({ nota, tiempoActual, onGuardar, onCancelar }) {
   const [texto, setTexto] = useState(nota.texto);
   const [prioridad, setPrioridad] = useState(nota.prioridad);
   const [tiempo, setTiempo] = useState(nota.tiempo);
+  const [quitarAudio, setQuitarAudio] = useState(false);
   return (
     <div className="nota editando">
       <div className="prioridades">
@@ -144,8 +248,18 @@ function EdicionNota({ nota, tiempoActual, onGuardar, onCancelar }) {
         <span className="tenue">Momento: {formatTime(tiempo)}</span>
         <button className="btn-sec" onClick={() => setTiempo(tiempoActual)}>Usar instante actual ({formatTime(tiempoActual)})</button>
       </div>
+      {nota.audioId && (
+        <label className="fila">
+          <span><input type="checkbox" checked={quitarAudio} onChange={(e) => setQuitarAudio(e.target.checked)} /> Quitar la nota de voz</span>
+        </label>
+      )}
       <div className="fila">
-        <button className="btn-primario" onClick={() => onGuardar({ texto, prioridad, tiempo })}>Guardar</button>
+        <button
+          className="btn-primario"
+          onClick={() => onGuardar({ texto, prioridad, tiempo, ...(quitarAudio ? { audioId: undefined, duracionAudio: undefined } : {}) })}
+        >
+          Guardar
+        </button>
         <button className="btn-sec" onClick={onCancelar}>Cancelar</button>
       </div>
     </div>

@@ -11,6 +11,9 @@ const ATAJOS = [
   ['Inicio', 'Ir a la entrada del bucle (o al principio)'],
   ['N', 'Escribir una nota nueva (Ctrl + Intro la añade)'],
   ['V H P L F C R T E', 'Seleccionar, mover, lápiz, línea, flecha, círculo, rectángulo, texto, borrar'],
+  ['A K Y J', 'Ángulo de 3 puntos, inclinación respecto a la vertical, línea vertical, línea horizontal'],
+  ['G', 'Cuadrícula: gruesa → fina → sin cuadrícula'],
+  ['Esc', 'Cancelar el ángulo a medio marcar / quitar la selección'],
   ['Supr', 'Borrar el dibujo seleccionado'],
   ['Ctrl + Z / Ctrl + Y', 'Deshacer / rehacer'],
   ['Rueda del ratón', 'Zoom sobre el punto del cursor'],
@@ -36,6 +39,7 @@ export default function Ayuda({ onCerrar }) {
           <li>Pellizca con dos dedos para hacer zoom y arrástralos para desplazarte.</li>
           <li>Con un dedo dibujas con la herramienta elegida.</li>
           <li>Usa «✋» para desplazar el vídeo con un dedo cuando tengas zoom.</li>
+          <li>Para ajustar un ángulo, elige «↖», toca el ángulo y arrastra sus puntos blancos.</li>
         </ul>
         <button className="btn-primario" onClick={onCerrar}>Cerrar</button>
       </div>

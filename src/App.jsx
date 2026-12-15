@@ -6,6 +6,7 @@ import Toolbar, { HERRAMIENTAS } from './components/Toolbar.jsx';
 import NotesPanel from './components/NotesPanel.jsx';
 import AnnotationsPanel from './components/AnnotationsPanel.jsx';
 import Ayuda from './components/Ayuda.jsx';
+import Comparar from './components/Comparar.jsx';
 import { useHistorial } from './hooks/useHistorial.js';
 import {
   cargarAnalisis, guardarAnalisis, claveVideo, cargarEtiquetas, guardarEtiquetas,
@@ -42,6 +43,9 @@ export default function App() {
   const [grosor, setGrosor] = useState(4);
   const [seleccion, setSeleccion] = useState(null);
   const [duracionDefecto, setDuracionDefecto] = useState(null); // null = hasta que lo borre
+  const [cuadricula, setCuadricula] = useState(0); // 0 = sin cuadrícula
+  // Cada pulsación cambia la cuadrícula: gruesa → fina → sin cuadrícula.
+  const alternarCuadricula = useCallback(() => setCuadricula((c) => (c === 0 ? 4 : c === 4 ? 8 : 0)), []);
 
   // ---------- Documento (dibujos + notas) con deshacer/rehacer ----------
   const { doc, cambiar, deshacer, rehacer, reiniciar, puedeDeshacer, puedeRehacer } = useHistorial(DOC_VACIO);
@@ -51,6 +55,7 @@ export default function App() {
   const [etiquetas, setEtiquetasEstado] = useState(cargarEtiquetas);
   const [aviso, setAviso] = useState(null);
   const [verAyuda, setVerAyuda] = useState(false);
+  const [comparando, setComparando] = useState(false);
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
   const textareaNotaRef = useRef(null);
   const inputArchivoRef = useRef(null);
@@ -275,7 +280,7 @@ export default function App() {
         if (e.key === 'Escape') e.target.blur();
         return;
       }
-      if (!url) return;
+      if (!url || comparando) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const tecla = e.key.toLowerCase();
 
@@ -305,6 +310,7 @@ export default function App() {
         case 'o': marcarSalida(); return;
         case 'b': alternarBucle(); return;
         case '0': setZoom({ escala: 1, x: 0, y: 0 }); return;
+        case 'g': alternarCuadricula(); return;
         case 'n': e.preventDefault(); setPestaña('notas'); setTimeout(() => textareaNotaRef.current?.focus(), 0); return;
         default: {
           const h = HERRAMIENTAS.find((x) => x.tecla.toLowerCase() === tecla);
@@ -315,7 +321,7 @@ export default function App() {
     window.addEventListener('keydown', alPulsarTecla);
     return () => window.removeEventListener('keydown', alPulsarTecla);
   }, [url, playPausa, paso, saltar, ir, velocidadRelativa, marcarEntrada, marcarSalida, alternarBucle,
-    deshacer, rehacer, seleccion, borrarAnotacion, entrada]);
+    deshacer, rehacer, seleccion, borrarAnotacion, entrada, alternarCuadricula, comparando]);
 
   // =====================================================================
   // Arrastrar y soltar un archivo sobre la ventana
@@ -353,21 +359,29 @@ export default function App() {
         <strong className="titulo">Análisis de vídeo</strong>
         {archivo && <span className="nombre-archivo" title={archivo.name}>{archivo.name}</span>}
         <div className="espacio" />
-        {url && (
-          <button className="btn-sec" onClick={() => inputArchivoRef.current.click()}>Abrir otro vídeo</button>
+        {comparando ? (
+          <button className="btn-sec" onClick={() => setComparando(false)}>← Volver al análisis</button>
+        ) : (
+          <>
+            {url && <button className="btn-sec" onClick={() => inputArchivoRef.current.click()}>Abrir otro vídeo</button>}
+            <button className="btn-sec" onClick={() => { videoRef.current?.pause(); setComparando(true); }}>Comparar vídeos</button>
+          </>
         )}
         <button className="btn-sec" onClick={() => setVerAyuda(true)} title="Atajos de teclado (?)">Ayuda</button>
       </header>
 
+      {/* El análisis se oculta (sin cerrarse) mientras se comparan vídeos, para no perder su estado. */}
+      {comparando && <Comparar archivoActual={archivo} onCerrar={() => setComparando(false)} />}
       {!url ? (
-        <Bienvenida onAbrir={() => inputArchivoRef.current.click()} />
+        !comparando && <Bienvenida onAbrir={() => inputArchivoRef.current.click()} />
       ) : (
-        <main className="principal">
+        <main className="principal" style={comparando ? { display: 'none' } : undefined}>
           <section className="zona-video">
             <Toolbar
               herramienta={herramienta} setHerramienta={setHerramienta}
               color={color} setColor={elegirColor} grosor={grosor} setGrosor={elegirGrosor}
               onDeshacer={deshacer} onRehacer={rehacer} puedeDeshacer={puedeDeshacer} puedeRehacer={puedeRehacer}
+              cuadricula={cuadricula} onCuadricula={alternarCuadricula}
             />
 
             {errorVideo ? (
@@ -381,6 +395,7 @@ export default function App() {
                 grosor={grosor}
                 anotaciones={doc.anotaciones}
                 seleccion={seleccion}
+                cuadricula={cuadricula}
                 zoom={zoom}
                 setZoom={setZoom}
                 onCrear={crearAnotacion}

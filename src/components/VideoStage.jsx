@@ -1,12 +1,15 @@
 // Escenario del vídeo: muestra el vídeo, el lienzo de dibujo encima,
 // y gestiona el zoom, el desplazamiento y el dibujo con ratón o dedo.
 import React, { useEffect, useRef, useState } from 'react';
-import { dibujarAnotacion, esVisible, factorEscala, tocaAnotacion } from '../lib/draw.js';
+import { dibujarAnotacion, esVisible, factorEscala, tocaAnotacion, TIPOS_CON_PUNTOS } from '../lib/draw.js';
 import { uid } from '../lib/time.js';
 
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 8;
-const HERRAMIENTAS_DIBUJO = ['libre', 'linea', 'flecha', 'circulo', 'rect'];
+// Herramientas que se dibujan arrastrando.
+const HERRAMIENTAS_DIBUJO = ['libre', 'linea', 'flecha', 'circulo', 'rect', 'inclinacion'];
+// Herramientas que se crean con un solo clic.
+const HERRAMIENTAS_CLIC = ['vertical', 'horizontal'];
 
 export default function VideoStage({
   videoRef,
@@ -16,6 +19,7 @@ export default function VideoStage({
   grosor,
   anotaciones,
   seleccion,
+  cuadricula,   // 0 = sin cuadrícula; si no, número de casillas en el lado corto
   zoom,
   setZoom,
   onCrear,      // (anotacion) => void
@@ -33,11 +37,20 @@ export default function VideoStage({
 
   // Referencias "vivas" para usarlas dentro del bucle de dibujo sin recrearlo.
   const vivo = useRef({});
-  vivo.current = { anotaciones, seleccion, zoom, dimVideo, caja };
+  vivo.current = { anotaciones, seleccion, zoom, dimVideo, caja, cuadricula };
   const trazoRef = useRef(null);   // anotación que se está dibujando ahora mismo
   const arrastreRef = useRef(null); // anotación que se está moviendo
   const punterosRef = useRef(new Map());
   const gestoRef = useRef(null);   // datos del pellizco/desplazamiento en curso
+  const anguloRef = useRef(null);  // ángulo a medio marcar: { puntos, provisional }
+
+  // Al cambiar de herramienta se cancela el ángulo a medio marcar.
+  useEffect(() => { anguloRef.current = null; }, [herramienta]);
+  useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape') anguloRef.current = null; };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
 
   // --- Calcular el tamaño del vídeo para que quepa en el escenario ---
   useEffect(() => {
@@ -73,7 +86,7 @@ export default function VideoStage({
     const pintar = () => {
       id = requestAnimationFrame(pintar);
       const cv = canvasRef.current, video = videoRef.current;
-      const { anotaciones: lista, seleccion: sel, dimVideo: dv } = vivo.current;
+      const { anotaciones: lista, seleccion: sel, dimVideo: dv, cuadricula: n } = vivo.current;
       if (!cv || !video || !dv.w) return;
       const ctx = cv.getContext('2d');
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -82,13 +95,19 @@ export default function VideoStage({
       ctx.setTransform(cv.width / dv.w, 0, 0, cv.height / dv.h, 0, 0);
       const k = factorEscala(dv.w, dv.h);
       const t = video.currentTime;
+      if (n) dibujarCuadricula(ctx, dv, n, k);
       const arr = arrastreRef.current;
       for (const a of lista) {
         if (!esVisible(a, t)) continue;
         const dib = arr && arr.id === a.id ? { ...a, puntos: arr.puntos } : a;
-        dibujarAnotacion(ctx, dib, k, a.id === sel);
+        dibujarAnotacion(ctx, dib, k, a.id === sel, dv);
       }
-      if (trazoRef.current) dibujarAnotacion(ctx, trazoRef.current, k);
+      if (trazoRef.current) dibujarAnotacion(ctx, trazoRef.current, k, false, dv);
+      const ang = anguloRef.current;
+      if (ang) {
+        const puntos = ang.provisional && ang.puntos.length < 3 ? [...ang.puntos, ang.provisional] : ang.puntos;
+        dibujarAnotacion(ctx, { ...ang.base, puntos }, k, false, dv);
+      }
     };
     pintar();
     return () => cancelAnimationFrame(id);
@@ -183,13 +202,24 @@ export default function VideoStage({
     }
 
     if (herramienta === 'seleccionar') {
+      // ¿Se ha pulsado sobre un asa (punto) del dibujo seleccionado? Entonces se mueve solo ese punto.
+      const sel = vivo.current.anotaciones.find((a) => a.id === vivo.current.seleccion);
+      if (sel && TIPOS_CON_PUNTOS.includes(sel.tipo) && esVisible(sel, videoRef.current.currentTime)) {
+        const tol = 16 * pxVideoPorPxPantalla();
+        const indice = sel.puntos.findIndex((q) => Math.hypot(q[0] - x, q[1] - y) <= tol);
+        if (indice >= 0) {
+          arrastreRef.current = { id: sel.id, indice, origen: [x, y], original: sel.puntos, puntos: sel.puntos };
+          return;
+        }
+      }
       const a = anotacionBajo(x, y);
       onSeleccionar(a ? a.id : null);
       if (a) arrastreRef.current = { id: a.id, origen: [x, y], original: a.puntos, puntos: a.puntos };
       return;
     }
 
-    if (herramienta === 'texto') return; // se crea al soltar
+    // Texto, ángulo y líneas de referencia se crean al soltar.
+    if (herramienta === 'texto' || herramienta === 'angulo' || HERRAMIENTAS_CLIC.includes(herramienta)) return;
 
     if (HERRAMIENTAS_DIBUJO.includes(herramienta)) {
       const t = videoRef.current.currentTime;
@@ -206,6 +236,8 @@ export default function VideoStage({
   };
 
   const alMover = (e) => {
+    // Vista previa del ángulo mientras se mueve el ratón (sin pulsar).
+    if (anguloRef.current && herramienta === 'angulo') anguloRef.current.provisional = aVideo(e);
     if (!punterosRef.current.has(e.pointerId)) return;
     punterosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = gestoRef.current;
@@ -234,8 +266,13 @@ export default function VideoStage({
     const [x, y] = aVideo(e);
     const arr = arrastreRef.current;
     if (arr) {
-      const dx = x - arr.origen[0], dy = y - arr.origen[1];
-      arr.puntos = arr.original.map(([px, py]) => [px + dx, py + dy]);
+      if (arr.indice != null) {
+        // Mover un único punto (asa).
+        arr.puntos = arr.original.map((q, i) => (i === arr.indice ? [x, y] : q));
+      } else {
+        const dx = x - arr.origen[0], dy = y - arr.origen[1];
+        arr.puntos = arr.original.map(([px, py]) => [px + dx, py + dy]);
+      }
       return;
     }
     const tr = trazoRef.current;
@@ -268,6 +305,31 @@ export default function VideoStage({
         inicio: videoRef.current.currentTime,
         valor: '',
       });
+      return;
+    }
+
+    if (herramienta === 'angulo') {
+      // Tres clics: extremo, VÉRTICE y otro extremo.
+      const punto = aVideo(e);
+      if (!anguloRef.current) {
+        anguloRef.current = {
+          puntos: [],
+          provisional: null,
+          base: { id: uid(), tipo: 'angulo', color, grosor, inicio: videoRef.current.currentTime, fin: null },
+        };
+      }
+      const ang = anguloRef.current;
+      ang.puntos.push(punto);
+      ang.provisional = null;
+      if (ang.puntos.length === 3) {
+        anguloRef.current = null;
+        onCrear({ ...ang.base, puntos: ang.puntos });
+      }
+      return;
+    }
+
+    if (HERRAMIENTAS_CLIC.includes(herramienta)) {
+      onCrear({ id: uid(), tipo: herramienta, puntos: [aVideo(e)], color, grosor, inicio: videoRef.current.currentTime, fin: null });
       return;
     }
 
@@ -307,9 +369,16 @@ export default function VideoStage({
     if (!tp || !tp.valor.trim()) return;
     onCrear({
       id: uid(), tipo: 'texto', puntos: [tp.video], texto: tp.valor.trim(),
-      tamano: 20 + grosor * 5, color, grosor, inicio: tp.inicio, fin: null,
+      tamano: 14 + grosor * 3, color, grosor, inicio: tp.inicio, fin: null,
     });
   };
+
+  // Pista en pantalla mientras se marca un ángulo.
+  const pistaAngulo = herramienta === 'angulo'
+    ? 'Ángulo: pulsa 3 puntos — extremo, VÉRTICE (articulación) y otro extremo. Esc cancela.'
+    : herramienta === 'inclinacion'
+      ? 'Inclinación: arrastra a lo largo del segmento (tronco, tibia…). Se mide respecto a la vertical.'
+      : null;
 
   const cursor = {
     mover: zoom.escala > 1 ? 'grab' : 'default',
@@ -359,6 +428,7 @@ export default function VideoStage({
           onBlur={confirmarTexto}
         />
       )}
+      {pistaAngulo && <div className="pista-herramienta">{pistaAngulo}</div>}
       {zoom.escala > 1 && (
         <button className="chip-zoom" onClick={() => setZoom({ escala: 1, x: 0, y: 0 })} title="Quitar zoom (0)">
           {zoom.escala.toFixed(1)}× · Quitar zoom
@@ -366,4 +436,19 @@ export default function VideoStage({
       )}
     </div>
   );
+}
+
+/** Cuadrícula de casillas cuadradas; n = casillas en el lado corto del vídeo. */
+function dibujarCuadricula(ctx, dv, n, k) {
+  const paso = Math.min(dv.w, dv.h) / n;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = Math.max(1, 1.2 * k);
+  ctx.beginPath();
+  // Centrada: una línea pasa siempre por el centro del vídeo.
+  const x0 = (dv.w / 2) % paso, y0 = (dv.h / 2) % paso;
+  for (let x = x0; x <= dv.w; x += paso) { ctx.moveTo(x, 0); ctx.lineTo(x, dv.h); }
+  for (let y = y0; y <= dv.h; y += paso) { ctx.moveTo(0, y); ctx.lineTo(dv.w, y); }
+  ctx.stroke();
+  ctx.restore();
 }

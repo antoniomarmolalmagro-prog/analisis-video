@@ -10,6 +10,10 @@ export const HERRAMIENTAS = [
   { id: 'circulo', icono: '◯', nombre: 'Círculo / elipse', tecla: 'C' },
   { id: 'rect', icono: '▭', nombre: 'Rectángulo', tecla: 'R' },
   { id: 'texto', icono: 'T', nombre: 'Texto', tecla: 'T' },
+  { id: 'angulo', icono: '∠', nombre: 'Ángulo de 3 puntos (p. ej. cadera-rodilla-tobillo)', tecla: 'A' },
+  { id: 'inclinacion', icono: '⦣', nombre: 'Inclinación respecto a la vertical (tronco, tibia…)', tecla: 'K' },
+  { id: 'vertical', icono: '┆', nombre: 'Línea vertical de referencia', tecla: 'Y' },
+  { id: 'horizontal', icono: '┄', nombre: 'Línea horizontal de referencia', tecla: 'J' },
   { id: 'borrar', icono: '⌫', nombre: 'Borrar (toca un dibujo)', tecla: 'E' },
 ];
 
@@ -17,7 +21,7 @@ export const COLORES = ['#ff3b30', '#ffcc00', '#34c759', '#00c7ff', '#2f6bff', '
 
 export default function Toolbar({
   herramienta, setHerramienta, color, setColor, grosor, setGrosor,
-  onDeshacer, onRehacer, puedeDeshacer, puedeRehacer,
+  onDeshacer, onRehacer, puedeDeshacer, puedeRehacer, cuadricula, onCuadricula,
 }) {
   return (
     <div className="toolbar">
@@ -57,6 +61,13 @@ export default function Toolbar({
       </div>
 
       <div className="grupo">
+        <button
+          className={'btn-herr' + (cuadricula ? ' activo' : '')}
+          onClick={onCuadricula}
+          title="Cuadrícula: pulsa para cambiar el tamaño o quitarla (G)"
+        >
+          #
+        </button>
         <button className="btn-herr" onClick={onDeshacer} disabled={!puedeDeshacer} title="Deshacer (Ctrl+Z)">↶</button>
         <button className="btn-herr" onClick={onRehacer} disabled={!puedeRehacer} title="Rehacer (Ctrl+Y)">↷</button>
       </div>
