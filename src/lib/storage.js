@@ -42,17 +42,20 @@ export const ETIQUETAS_POR_DEFECTO = [
   'Bien ejecutado',
 ];
 
-export function cargarEtiquetas() {
+// Hay una lista para fuerza y otra para carrera.
+const claveEtiquetas = (tipo) => (tipo === 'carrera' ? CLAVE_ETIQUETAS + '-carrera' : CLAVE_ETIQUETAS);
+
+export function cargarEtiquetas(tipo = 'fuerza', porDefecto = ETIQUETAS_POR_DEFECTO) {
   try {
-    const lista = JSON.parse(localStorage.getItem(CLAVE_ETIQUETAS));
-    return Array.isArray(lista) ? lista : ETIQUETAS_POR_DEFECTO;
+    const lista = JSON.parse(localStorage.getItem(claveEtiquetas(tipo)));
+    return Array.isArray(lista) ? lista : porDefecto;
   } catch {
-    return ETIQUETAS_POR_DEFECTO;
+    return porDefecto;
   }
 }
 
-export function guardarEtiquetas(lista) {
+export function guardarEtiquetas(lista, tipo = 'fuerza') {
   try {
-    localStorage.setItem(CLAVE_ETIQUETAS, JSON.stringify(lista));
+    localStorage.setItem(claveEtiquetas(tipo), JSON.stringify(lista));
   } catch { /* sin efecto */ }
 }

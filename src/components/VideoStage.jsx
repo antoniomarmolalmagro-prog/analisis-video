@@ -7,7 +7,7 @@ import { uid } from '../lib/time.js';
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 8;
 // Herramientas que se dibujan arrastrando.
-const HERRAMIENTAS_DIBUJO = ['libre', 'linea', 'flecha', 'circulo', 'rect', 'inclinacion'];
+const HERRAMIENTAS_DIBUJO = ['libre', 'linea', 'flecha', 'circulo', 'rect', 'inclinacion', 'overstride'];
 // Herramientas que se crean con un solo clic.
 const HERRAMIENTAS_CLIC = ['vertical', 'horizontal'];
 
@@ -23,6 +23,9 @@ export default function VideoStage({
   zoom,
   setZoom,
   onCrear,      // (anotacion) => void
+  plantilla,    // medida de carrera en curso (nombre, ayuda...) o null
+  propsNuevas,  // propiedades extra para la próxima anotación (plantilla, etiqueta, lado...)
+  onCancelarPlantilla,
   onBorrar,     // (id) => void
   onSeleccionar,// (id | null) => void
   onMover,      // (id, puntos) => void
@@ -281,7 +284,7 @@ export default function VideoStage({
 
     // Texto y líneas de referencia se crean al soltar.
     if (herramienta === 'texto' || HERRAMIENTAS_CLIC.includes(herramienta)) return;
-    if (herramienta === 'inclinacion') moverLupa(e);
+    if (herramienta === 'inclinacion' || herramienta === 'overstride') moverLupa(e);
 
     if (HERRAMIENTAS_DIBUJO.includes(herramienta)) {
       const t = videoRef.current.currentTime;
@@ -293,6 +296,7 @@ export default function VideoStage({
         grosor,
         inicio: t,
         fin: null,
+        ...(propsNuevas || {}),
       };
     }
   };
@@ -388,7 +392,7 @@ export default function VideoStage({
         anguloRef.current = {
           puntos: [],
           provisional: null,
-          base: { id: uid(), tipo: 'angulo', color, grosor, inicio: videoRef.current.currentTime, fin: null },
+          base: { id: uid(), tipo: 'angulo', color, grosor, inicio: videoRef.current.currentTime, fin: null, ...(propsNuevas || {}) },
         };
       }
       const ang = anguloRef.current;
@@ -406,7 +410,7 @@ export default function VideoStage({
     }
 
     if (HERRAMIENTAS_CLIC.includes(herramienta)) {
-      onCrear({ id: uid(), tipo: herramienta, puntos: [aVideo(e)], color, grosor, inicio: videoRef.current.currentTime, fin: null });
+      onCrear({ id: uid(), tipo: herramienta, puntos: [aVideo(e)], color, grosor, inicio: videoRef.current.currentTime, fin: null, ...(propsNuevas || {}) });
       return;
     }
 
@@ -456,14 +460,26 @@ export default function VideoStage({
     'Paso 2 de 3: toca el VÉRTICE, la articulación (p. ej. rodilla)',
     'Paso 3 de 3: toca el otro extremo (p. ej. tobillo)',
   ];
-  const pistaAngulo = herramienta === 'angulo'
+  let pistaAngulo = herramienta === 'angulo'
     ? PASOS_ANGULO[pasoAngulo]
     : herramienta === 'inclinacion'
       ? 'Inclinación: arrastra a lo largo del tronco o la tibia (se mide respecto a la vertical)'
-      : null;
-  const consejo = herramienta === 'angulo'
+      : herramienta === 'overstride'
+        ? 'Overstriding: en el contacto inicial, arrastra de la cadera al talón'
+        : null;
+  let consejo = herramienta === 'angulo'
     ? (pasoAngulo === 0 && seleccion ? 'Puedes arrastrar los puntos blancos del último ángulo para ajustarlo.' : 'Mantén el dedo y desliza para afinar con la lupa; el punto se pone al levantarlo.')
     : null;
+  let consejoSiempre = herramienta === 'angulo' && pasoAngulo === 0 && !!seleccion;
+  // Midiendo con una plantilla de carrera: su nombre y sus indicaciones mandan.
+  if (plantilla && plantilla.herramienta === herramienta) {
+    pistaAngulo = `${plantilla.nombre}${plantilla.lado ? ` (${plantilla.lado === 'izq' ? 'izquierda' : 'derecha'})` : ''}`
+      + (herramienta === 'angulo' ? ` · paso ${pasoAngulo + 1} de 3` : '');
+    consejo = plantilla.ayuda;
+    consejoSiempre = true;
+  }
+  const puedeCancelar = pasoAngulo > 0 || !!plantilla;
+  const cancelar = () => { cancelarAngulo(); onCancelarPlantilla?.(); };
 
   const cursor = {
     mover: zoom.escala > 1 ? 'grab' : 'default',
@@ -479,10 +495,10 @@ export default function VideoStage({
       <div className="pista-herramienta">
         <div>
           <strong>{pistaAngulo}</strong>
-          {consejo && <div className={pasoAngulo === 0 && seleccion ? 'consejo' : 'consejo solo-tactil'}>{consejo}</div>}
+          {consejo && <div className={consejoSiempre ? 'consejo' : 'consejo solo-tactil'}>{consejo}</div>}
         </div>
         {/* El botón ocupa siempre su sitio (aunque esté oculto) para que el vídeo no se mueva entre toques. */}
-        <button onClick={cancelarAngulo} style={{ visibility: pasoAngulo > 0 ? 'visible' : 'hidden' }}>Cancelar</button>
+        <button onClick={cancelar} style={{ visibility: puedeCancelar ? 'visible' : 'hidden' }}>Cancelar</button>
       </div>
     )}
     <div className="escenario" ref={escenarioRef} onContextMenu={(e) => e.preventDefault()}>

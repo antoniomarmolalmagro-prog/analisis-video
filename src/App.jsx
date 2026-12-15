@@ -7,12 +7,15 @@ import NotesPanel from './components/NotesPanel.jsx';
 import AnnotationsPanel from './components/AnnotationsPanel.jsx';
 import Ayuda from './components/Ayuda.jsx';
 import Comparar from './components/Comparar.jsx';
+import CarreraPanel from './components/CarreraPanel.jsx';
+import { CARRERA_VACIA, ETIQUETAS_CARRERA_POR_DEFECTO, calcularCarrera } from './lib/carrera.js';
 import { useHistorial } from './hooks/useHistorial.js';
 import {
   cargarAnalisis, guardarAnalisis, claveVideo, cargarEtiquetas, guardarEtiquetas,
 } from './lib/storage.js';
 
-const DOC_VACIO = { anotaciones: [], notas: [] };
+// Documento del análisis: tipo ('fuerza' | 'carrera'), dibujos, notas y datos de carrera.
+const DOC_VACIO = { tipo: 'fuerza', anotaciones: [], notas: [], carrera: CARRERA_VACIA };
 const FPS_OPCIONES = [24, 25, 30, 50, 60, 120, 240];
 
 export default function App() {
@@ -52,7 +55,9 @@ export default function App() {
 
   // ---------- Interfaz ----------
   const [pestaña, setPestaña] = useState('notas');
-  const [etiquetas, setEtiquetasEstado] = useState(cargarEtiquetas);
+  const [etiquetas, setEtiquetasEstado] = useState(() => cargarEtiquetas('fuerza'));
+  const [etiquetasCarrera, setEtiquetasCarreraEstado] = useState(() => cargarEtiquetas('carrera', ETIQUETAS_CARRERA_POR_DEFECTO));
+  const [plantillaActiva, setPlantillaActiva] = useState(null); // medida de carrera en curso
   const [aviso, setAviso] = useState(null);
   const [verAyuda, setVerAyuda] = useState(false);
   const [comparando, setComparando] = useState(false);
@@ -60,7 +65,8 @@ export default function App() {
   const textareaNotaRef = useRef(null);
   const inputArchivoRef = useRef(null);
 
-  const setEtiquetas = (lista) => { setEtiquetasEstado(lista); guardarEtiquetas(lista); };
+  const setEtiquetas = (lista) => { setEtiquetasEstado(lista); guardarEtiquetas(lista, 'fuerza'); };
+  const setEtiquetasCarrera = (lista) => { setEtiquetasCarreraEstado(lista); guardarEtiquetas(lista, 'carrera'); };
   const mostrarAviso = useCallback((texto) => {
     setAviso(texto);
     clearTimeout(mostrarAviso.t);
@@ -87,7 +93,8 @@ export default function App() {
     // Recuperar el trabajo anterior sobre este mismo vídeo, si lo hay.
     const previo = cargarAnalisis(claveVideo(file));
     if (previo?.doc) {
-      reiniciar(previo.doc);
+      // Los análisis guardados antes de la Fase 2B no tienen tipo ni datos de carrera.
+      reiniciar({ ...DOC_VACIO, ...previo.doc, carrera: { ...CARRERA_VACIA, ...(previo.doc.carrera || {}) } });
       setEntrada(previo.entrada ?? null);
       setSalida(previo.salida ?? null);
       mostrarAviso('Se ha recuperado el trabajo anterior sobre este vídeo.');
@@ -105,6 +112,14 @@ export default function App() {
     const t = setTimeout(() => guardarAnalisis(claveVideo(archivo), { doc, entrada, salida }), 500);
     return () => clearTimeout(t);
   }, [archivo, doc, entrada, salida]);
+  // Y al cerrar o recargar la página, guardado inmediato para no perder el último cambio.
+  const paraGuardar = useRef(null);
+  paraGuardar.current = archivo ? { clave: claveVideo(archivo), datos: { doc, entrada, salida } } : null;
+  useEffect(() => {
+    const alSalir = () => paraGuardar.current && guardarAnalisis(paraGuardar.current.clave, paraGuardar.current.datos);
+    window.addEventListener('pagehide', alSalir);
+    return () => window.removeEventListener('pagehide', alSalir);
+  }, []);
 
   // =====================================================================
   // Reproducción
@@ -247,7 +262,39 @@ export default function App() {
   const crearAnotacion = useCallback((a) => {
     const fin = duracionDefecto == null ? null : a.inicio + duracionDefecto;
     cambiar((d) => ({ ...d, anotaciones: [...d.anotaciones, { ...a, fin }] }));
-  }, [cambiar, duracionDefecto]);
+    // Si era una medida de carrera, se termina la plantilla y se vuelve al panel de carrera.
+    if (a.plantilla) {
+      setPlantillaActiva(null);
+      mostrarAviso(`Medida guardada: ${a.etiqueta}`);
+    }
+  }, [cambiar, duracionDefecto, mostrarAviso]);
+
+  // --- Carrera ---
+  const esCarrera = doc.tipo === 'carrera';
+  const setCarrera = useCallback((f) => cambiar((d) => ({ ...d, carrera: f(d.carrera) })), [cambiar]);
+  const cambiarTipo = (tipo) => {
+    cambiar((d) => ({ ...d, tipo }));
+    setPestaña(tipo === 'carrera' ? 'carrera' : 'notas');
+    setPlantillaActiva(null);
+  };
+  const usarPlantilla = (p) => {
+    setPlantillaActiva(p);
+    if (p) {
+      setHerramienta(p.herramienta);
+      pausar();
+      // En el móvil el panel queda debajo del vídeo: subir hasta el vídeo para medir.
+      if (window.innerWidth <= 900) document.querySelector('.zona-video')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+  // Propiedades que llevará la próxima anotación si se está midiendo con una plantilla.
+  const propsPlantilla = plantillaActiva
+    ? { plantilla: plantillaActiva.id, etiqueta: plantillaActiva.corto, lado: plantillaActiva.lado || undefined, ...(plantillaActiva.referencia ? { referencia: plantillaActiva.referencia } : {}) }
+    : null;
+  const marcarEvento = useCallback((tipo, lado) => {
+    const t = videoRef.current?.currentTime ?? 0;
+    setCarrera((c) => ({ ...c, eventos: [...c.eventos, { id: Math.random().toString(36).slice(2), t, tipo, lado }] }));
+    mostrarAviso(`${tipo === 'contacto' ? 'Contacto' : 'Despegue'} pie ${lado === 'izq' ? 'izquierdo' : 'derecho'}`);
+  }, [setCarrera, mostrarAviso]);
 
   const borrarAnotacion = useCallback((id) => {
     cambiar((d) => ({ ...d, anotaciones: d.anotaciones.filter((a) => a.id !== id) }));
@@ -311,9 +358,11 @@ export default function App() {
         case 'b': alternarBucle(); return;
         case '0': setZoom({ escala: 1, x: 0, y: 0 }); return;
         case 'g': alternarCuadricula(); return;
+        case 'z': if (esCarrera) marcarEvento(e.shiftKey ? 'despegue' : 'contacto', 'izq'); return;
+        case 'x': if (esCarrera) marcarEvento(e.shiftKey ? 'despegue' : 'contacto', 'dcha'); return;
         case 'n': e.preventDefault(); setPestaña('notas'); setTimeout(() => textareaNotaRef.current?.focus(), 0); return;
         default: {
-          const h = HERRAMIENTAS.find((x) => x.tecla.toLowerCase() === tecla);
+          const h = HERRAMIENTAS.find((x) => x.tecla.toLowerCase() === tecla && (esCarrera || !x.soloCarrera));
           if (h) setHerramienta(h.id);
         }
       }
@@ -321,7 +370,7 @@ export default function App() {
     window.addEventListener('keydown', alPulsarTecla);
     return () => window.removeEventListener('keydown', alPulsarTecla);
   }, [url, playPausa, paso, saltar, ir, velocidadRelativa, marcarEntrada, marcarSalida, alternarBucle,
-    deshacer, rehacer, seleccion, borrarAnotacion, entrada, alternarCuadricula, comparando]);
+    deshacer, rehacer, seleccion, borrarAnotacion, entrada, alternarCuadricula, comparando, esCarrera, marcarEvento]);
 
   // =====================================================================
   // Arrastrar y soltar un archivo sobre la ventana
@@ -358,6 +407,12 @@ export default function App() {
       <header className="cabecera">
         <strong className="titulo">Análisis de vídeo</strong>
         {archivo && <span className="nombre-archivo" title={archivo.name}>{archivo.name}</span>}
+        {url && !comparando && (
+          <div className="grupo selector-tipo" role="group" aria-label="Tipo de análisis">
+            <button className={'btn-sec' + (!esCarrera ? ' activo-sec' : '')} onClick={() => cambiarTipo('fuerza')}>Fuerza</button>
+            <button className={'btn-sec' + (esCarrera ? ' activo-sec' : '')} onClick={() => cambiarTipo('carrera')}>Carrera</button>
+          </div>
+        )}
         <div className="espacio" />
         {comparando ? (
           <button className="btn-sec" onClick={() => setComparando(false)}>← Volver al análisis</button>
@@ -381,7 +436,7 @@ export default function App() {
               herramienta={herramienta} setHerramienta={setHerramienta}
               color={color} setColor={elegirColor} grosor={grosor} setGrosor={elegirGrosor}
               onDeshacer={deshacer} onRehacer={rehacer} puedeDeshacer={puedeDeshacer} puedeRehacer={puedeRehacer}
-              cuadricula={cuadricula} onCuadricula={alternarCuadricula}
+              cuadricula={cuadricula} onCuadricula={alternarCuadricula} esCarrera={esCarrera}
             />
 
             {errorVideo ? (
@@ -391,6 +446,9 @@ export default function App() {
                 videoRef={videoRef}
                 url={url}
                 herramienta={herramienta}
+                plantilla={plantillaActiva}
+                propsNuevas={propsPlantilla}
+                onCancelarPlantilla={() => setPlantillaActiva(null)}
                 color={color}
                 grosor={grosor}
                 anotaciones={doc.anotaciones}
@@ -418,11 +476,21 @@ export default function App() {
             <Controls
               tiempo={tiempo} duracion={duracion} reproduciendo={reproduciendo} velocidad={velocidad} fps={fps}
               entrada={entrada} salida={salida} bucle={bucle}
-              notas={doc.notas} anotaciones={doc.anotaciones}
+              notas={doc.notas} anotaciones={doc.anotaciones} eventos={esCarrera ? doc.carrera.eventos : []}
               onPlay={playPausa} onPaso={paso} onSaltar={saltar} onIr={ir} onVelocidad={cambiarVelocidad}
               onMarcarEntrada={marcarEntrada} onMarcarSalida={marcarSalida} onBucle={alternarBucle}
               onQuitarBucle={() => { setEntrada(null); setSalida(null); setBucle(false); }}
             />
+            {/* Móvil: botones de contacto junto a los controles, para no tener que bajar al panel. */}
+            {esCarrera && (
+              <div className="barra-eventos-movil">
+                <button className="btn-evento izq" onClick={() => marcarEvento('contacto', 'izq')}>Contacto IZQ</button>
+                <span className="cadencia-mini">
+                  {(() => { const c = calcularCarrera(doc.carrera).cadencia; return c ? `${Math.round(c)} ppm` : `${doc.carrera.eventos.filter((e) => e.tipo === 'contacto').length} contactos`; })()}
+                </span>
+                <button className="btn-evento dcha" onClick={() => marcarEvento('contacto', 'dcha')}>Contacto DCHO</button>
+              </div>
+            )}
             <div className="fila-fps tenue">
               Fotogramas por segundo:&nbsp;
               <select value={fpsManual ?? ''} onChange={(e) => setFpsManual(e.target.value ? Number(e.target.value) : null)}>
@@ -435,6 +503,11 @@ export default function App() {
 
           <aside className="panel-lateral">
             <div className="pestañas">
+              {esCarrera && (
+                <button className={pestaña === 'carrera' ? 'activo' : ''} onClick={() => setPestaña('carrera')}>
+                  Carrera
+                </button>
+              )}
               <button className={pestaña === 'notas' ? 'activo' : ''} onClick={() => setPestaña('notas')}>
                 Notas ({doc.notas.length})
               </button>
@@ -442,9 +515,20 @@ export default function App() {
                 Dibujos ({doc.anotaciones.length})
               </button>
             </div>
-            {pestaña === 'notas' ? (
+            {pestaña === 'carrera' && esCarrera ? (
+              <CarreraPanel
+                carrera={doc.carrera} setCarrera={setCarrera} anotaciones={doc.anotaciones}
+                tiempo={tiempo} fps={fps} plantillaActiva={plantillaActiva}
+                onUsarPlantilla={usarPlantilla} onIr={ir}
+                onSeleccionar={setSeleccion}
+              />
+            ) : pestaña === 'notas' ? (
               <NotesPanel
-                notas={doc.notas} tiempo={tiempo} etiquetas={etiquetas} setEtiquetas={setEtiquetas}
+                key={doc.tipo}
+                notas={doc.notas} tiempo={tiempo}
+                etiquetas={esCarrera ? etiquetasCarrera : etiquetas}
+                setEtiquetas={esCarrera ? setEtiquetasCarrera : setEtiquetas}
+                etiquetasPorDefecto={esCarrera ? ETIQUETAS_CARRERA_POR_DEFECTO : undefined}
                 onAñadir={añadirNota} onEditar={editarNota} onBorrar={borrarNota} onIr={ir}
                 onPausar={pausar} textareaRef={textareaNotaRef}
               />

@@ -1,7 +1,7 @@
 // Lista de dibujos: permite ver y cambiar en qué momento aparece y desaparece cada uno.
 import React from 'react';
 import { formatTime } from '../lib/time.js';
-import { NOMBRES_TIPO, esVisible, valorAngulo } from '../lib/draw.js';
+import { NOMBRES_TIPO, esVisible, textoMedida } from '../lib/draw.js';
 
 export const DURACIONES = [
   { valor: null, nombre: 'Hasta que lo borre' },
@@ -44,9 +44,9 @@ export default function AnnotationsPanel({
             <div className="fila">
               <span className="muestra" style={{ background: a.color }} />
               <strong>
-                {NOMBRES_TIPO[a.tipo]}
+                {a.etiqueta ? `${a.etiqueta}${a.lado ? ` (${a.lado})` : ''}` : NOMBRES_TIPO[a.tipo]}
                 {a.tipo === 'texto' ? `: “${a.texto}”` : ''}
-                {valorAngulo(a) != null ? `: ${Math.round(valorAngulo(a))}°` : ''}
+                {textoMedida(a) ? `: ${textoMedida(a)}` : ''}
               </strong>
             </div>
             <div className="fila tenue">

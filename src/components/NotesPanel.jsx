@@ -13,7 +13,7 @@ export const PRIORIDADES = [
 ];
 
 export default function NotesPanel({
-  notas, tiempo, etiquetas, setEtiquetas,
+  notas, tiempo, etiquetas, setEtiquetas, etiquetasPorDefecto = ETIQUETAS_POR_DEFECTO,
   onAñadir, onEditar, onBorrar, onIr, onPausar, textareaRef,
 }) {
   const [texto, setTexto] = useState('');
@@ -131,7 +131,7 @@ export default function NotesPanel({
           </button>
         </div>
 
-        {editandoEtiquetas && <EditorEtiquetas etiquetas={etiquetas} setEtiquetas={setEtiquetas} />}
+        {editandoEtiquetas && <EditorEtiquetas etiquetas={etiquetas} setEtiquetas={setEtiquetas} porDefecto={etiquetasPorDefecto} />}
 
         <textarea
           ref={textareaRef}
@@ -266,7 +266,7 @@ function EdicionNota({ nota, tiempoActual, onGuardar, onCancelar }) {
   );
 }
 
-function EditorEtiquetas({ etiquetas, setEtiquetas }) {
+function EditorEtiquetas({ etiquetas, setEtiquetas, porDefecto }) {
   const [nueva, setNueva] = useState('');
   const añadir = () => {
     const t = nueva.trim();
@@ -292,7 +292,7 @@ function EditorEtiquetas({ etiquetas, setEtiquetas }) {
       </div>
       <button
         className="btn-sec"
-        onClick={() => setEtiquetas(ETIQUETAS_POR_DEFECTO)}
+        onClick={() => setEtiquetas(porDefecto)}
       >
         Restaurar etiquetas originales
       </button>

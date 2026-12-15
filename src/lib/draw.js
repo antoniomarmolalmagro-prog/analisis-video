@@ -97,12 +97,13 @@ export function dibujarAnotacion(ctx, a, k, seleccionada = false, dims = { w: 0,
         dibujarArco(ctx, p[1], radio, a1, a2, grosor);
         // Etiqueta en la bisectriz, por fuera del arco.
         const bis = anguloBisectriz(a1, a2);
-        etiqueta(ctx, `${Math.round(grados)}°`, p[1][0] + Math.cos(bis) * (radio + 26 * k), p[1][1] + Math.sin(bis) * (radio + 26 * k), k, a.color);
+        etiqueta(ctx, `${prefijo(a)}${Math.round(grados)}°`, p[1][0] + Math.cos(bis) * (radio + 26 * k), p[1][1] + Math.sin(bis) * (radio + 26 * k), k, a.color);
       }
       break;
     }
     case 'inclinacion': {
-      // Segmento y su ángulo respecto a la vertical (tronco, tibia...).
+      // Segmento y su ángulo respecto a la vertical (tronco, tibia...) o, si a.referencia === 'horizontal',
+      // respecto a la horizontal (por ejemplo, la caída de pelvis en vista posterior).
       const [a0, a1] = [p[0], p[p.length - 1]];
       ctx.beginPath();
       ctx.moveTo(a0[0], a0[1]);
@@ -110,25 +111,54 @@ export function dibujarAnotacion(ctx, a, k, seleccionada = false, dims = { w: 0,
       ctx.stroke();
       dibujarPunto(ctx, a0, grosor);
       dibujarPunto(ctx, a1, grosor);
-      // La referencia vertical sale del punto más bajo (mayor y).
-      const base = a0[1] >= a1[1] ? a0 : a1;
+      const horizontal = a.referencia === 'horizontal';
+      // Vertical: la referencia sale del punto más bajo. Horizontal: del punto de la izquierda.
+      const base = horizontal ? (a0[0] <= a1[0] ? a0 : a1) : (a0[1] >= a1[1] ? a0 : a1);
       const otro = base === a0 ? a1 : a0;
       const largo = dist(a0, a1);
       if (largo > 1) {
+        const aRef = horizontal ? 0 : -Math.PI / 2;
         ctx.save();
         ctx.setLineDash([6 * k, 5 * k]);
         ctx.lineWidth = Math.max(1, grosor * 0.6);
         ctx.beginPath();
         ctx.moveTo(base[0], base[1]);
-        ctx.lineTo(base[0], base[1] - largo);
+        ctx.lineTo(base[0] + Math.cos(aRef) * largo, base[1] + Math.sin(aRef) * largo);
         ctx.stroke();
         ctx.restore();
-        const grados = inclinacionVertical(a0, a1);
-        const aVert = -Math.PI / 2;
+        const grados = horizontal ? inclinacionHorizontal(a0, a1) : inclinacionVertical(a0, a1);
         const aSeg = Math.atan2(otro[1] - base[1], otro[0] - base[0]);
-        dibujarArco(ctx, base, largo * 0.3, aVert, aSeg, grosor);
-        const bis = anguloBisectriz(aVert, aSeg);
-        etiqueta(ctx, `${Math.round(grados)}°`, base[0] + Math.cos(bis) * (largo * 0.3 + 26 * k), base[1] + Math.sin(bis) * (largo * 0.3 + 26 * k), k, a.color);
+        const radio = largo * (horizontal ? 0.45 : 0.3);
+        dibujarArco(ctx, base, radio, aRef, aSeg, grosor);
+        const bis = anguloBisectriz(aRef, aSeg);
+        etiqueta(ctx, `${prefijo(a)}${Math.round(grados)}°`, base[0] + Math.cos(bis) * (radio + 26 * k), base[1] + Math.sin(bis) * (radio + 26 * k), k, a.color);
+      }
+      break;
+    }
+    case 'overstride': {
+      // p[0] = cadera (trocánter), p[1] = talón/tobillo en el contacto inicial.
+      // Se dibuja la vertical que baja desde la cadera y la distancia horizontal hasta el pie.
+      const [cad, pie] = [p[0], p[p.length - 1]];
+      const suelo = [cad[0], pie[1]];
+      ctx.save();
+      ctx.setLineDash([6 * k, 5 * k]);
+      ctx.lineWidth = Math.max(1, grosor * 0.6);
+      ctx.beginPath();
+      ctx.moveTo(cad[0], cad[1]);
+      ctx.lineTo(suelo[0], suelo[1]);
+      ctx.moveTo(cad[0], cad[1]);
+      ctx.lineTo(pie[0], pie[1]);
+      ctx.stroke();
+      ctx.restore();
+      // Distancia horizontal (lo que "sobrepasa" el pie a la cadera).
+      ctx.beginPath();
+      ctx.moveTo(suelo[0], suelo[1]);
+      ctx.lineTo(pie[0], pie[1]);
+      ctx.stroke();
+      [cad, pie].forEach((q) => dibujarPunto(ctx, q, grosor));
+      const m = medidaOverstride(a);
+      if (m) {
+        etiqueta(ctx, `${prefijo(a)}${m.pct.toFixed(0)}% · ${Math.round(m.grados)}°`, (suelo[0] + pie[0]) / 2, pie[1] + 28 * k, k, a.color);
       }
       break;
     }
@@ -181,7 +211,7 @@ export function dibujarAnotacion(ctx, a, k, seleccionada = false, dims = { w: 0,
 }
 
 /** Tipos cuyos puntos se pueden arrastrar uno a uno con la herramienta Seleccionar. */
-export const TIPOS_CON_PUNTOS = ['linea', 'flecha', 'angulo', 'inclinacion'];
+export const TIPOS_CON_PUNTOS = ['linea', 'flecha', 'angulo', 'inclinacion', 'overstride'];
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -199,6 +229,27 @@ export function anguloTresPuntos(a, b, c) {
 export function inclinacionVertical(a, b) {
   const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
   return (Math.atan2(dx, dy) * 180) / Math.PI;
+}
+
+/** Inclinación (0–90°) de un segmento respecto a la horizontal. */
+export function inclinacionHorizontal(a, b) {
+  const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
+  return (Math.atan2(dy, dx) * 180) / Math.PI;
+}
+
+/** Overstriding: distancia horizontal cadera-pie en % de la longitud cadera-pie, y su ángulo con la vertical. */
+export function medidaOverstride(a) {
+  const [cad, pie] = [a.puntos[0], a.puntos[a.puntos.length - 1]];
+  const largo = dist(cad, pie);
+  if (largo < 1) return null;
+  const dx = pie[0] - cad[0];
+  return { pct: (Math.abs(dx) / largo) * 100, grados: inclinacionVertical(cad, pie), dx };
+}
+
+/** Nombre corto de la plantilla delante del valor (por ejemplo "Tibia (izq) 8°"). */
+function prefijo(a) {
+  if (!a.etiqueta) return '';
+  return a.lado ? `${a.etiqueta} (${a.lado}) ` : `${a.etiqueta} `;
 }
 
 /** Ángulo de la bisectriz del arco más corto entre a1 y a2. */
@@ -249,8 +300,22 @@ function etiqueta(ctx, texto, x, y, k, color) {
 /** Valor medido de una anotación de ángulo, en grados (o null). */
 export function valorAngulo(a) {
   if (a.tipo === 'angulo' && a.puntos.length === 3) return anguloTresPuntos(...a.puntos);
-  if (a.tipo === 'inclinacion') return inclinacionVertical(a.puntos[0], a.puntos[a.puntos.length - 1]);
+  if (a.tipo === 'inclinacion') {
+    const [p0, p1] = [a.puntos[0], a.puntos[a.puntos.length - 1]];
+    return a.referencia === 'horizontal' ? inclinacionHorizontal(p0, p1) : inclinacionVertical(p0, p1);
+  }
+  if (a.tipo === 'overstride') return medidaOverstride(a)?.grados ?? null;
   return null;
+}
+
+/** Texto del valor medido (para listas e informes). */
+export function textoMedida(a) {
+  if (a.tipo === 'overstride') {
+    const m = medidaOverstride(a);
+    return m ? `${m.pct.toFixed(0)} % de la pierna · ${Math.round(m.grados)}°` : '';
+  }
+  const v = valorAngulo(a);
+  return v == null ? '' : `${Math.round(v)}°`;
 }
 
 function dibujarPuntaFlecha(ctx, desde, hasta, grosor) {
@@ -304,7 +369,8 @@ export function tocaAnotacion(ctx, a, k, x, y, tolerancia) {
       return false;
     case 'linea':
     case 'flecha':
-    case 'inclinacion': {
+    case 'inclinacion':
+    case 'overstride': {
       const a0 = p[0], a1 = p[p.length - 1];
       return distSegmento(x, y, a0[0], a0[1], a1[0], a1[1]) <= tol;
     }
@@ -354,4 +420,5 @@ export const NOMBRES_TIPO = {
   inclinacion: 'Inclinación respecto a la vertical',
   vertical: 'Línea vertical',
   horizontal: 'Línea horizontal',
+  overstride: 'Overstriding',
 };

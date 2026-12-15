@@ -9,7 +9,7 @@ const COLOR_PRIORIDAD = { principal: '#e5484d', secundaria: '#f5a524', positivo:
 export default function Controls({
   tiempo, duracion, reproduciendo, velocidad, fps,
   entrada, salida, bucle,
-  notas, anotaciones,
+  notas, anotaciones, eventos = [],
   onPlay, onPaso, onSaltar, onIr, onVelocidad,
   onMarcarEntrada, onMarcarSalida, onBucle, onQuitarBucle,
 }) {
@@ -17,7 +17,7 @@ export default function Controls({
     <div className="controles">
       <LineaTiempo
         tiempo={tiempo} duracion={duracion} entrada={entrada} salida={salida} bucle={bucle}
-        notas={notas} anotaciones={anotaciones} onIr={onIr}
+        notas={notas} anotaciones={anotaciones} eventos={eventos} onIr={onIr}
       />
 
       <div className="fila-controles">
@@ -72,7 +72,7 @@ export default function Controls({
 }
 
 /** Barra de tiempo con marcas de notas, dibujos y del tramo en bucle. Se puede pulsar y arrastrar. */
-function LineaTiempo({ tiempo, duracion, entrada, salida, bucle, notas, anotaciones, onIr }) {
+function LineaTiempo({ tiempo, duracion, entrada, salida, bucle, notas, anotaciones, eventos, onIr }) {
   const ref = useRef(null);
   const arrastrando = useRef(false);
   const pct = (t) => (duracion ? Math.max(0, Math.min(100, (t / duracion) * 100)) : 0);
@@ -112,6 +112,15 @@ function LineaTiempo({ tiempo, duracion, entrada, salida, bucle, notas, anotacio
           className="lt-marca-nota"
           style={{ left: pct(n.tiempo) + '%', background: COLOR_PRIORIDAD[n.prioridad] }}
           title={n.texto}
+        />
+      ))}
+      {/* Marcas de carrera: contacto (abajo) y despegue (arriba). Azul = pie izquierdo, naranja = derecho. */}
+      {eventos.map((e) => (
+        <div
+          key={e.id}
+          className={`lt-evento ${e.lado} ${e.tipo}`}
+          style={{ left: pct(e.t) + '%' }}
+          title={`${e.tipo === 'contacto' ? 'Contacto' : 'Despegue'} ${e.lado === 'izq' ? 'izquierdo' : 'derecho'}`}
         />
       ))}
       <div className="lt-cabezal" style={{ left: pct(tiempo) + '%' }} />

@@ -14,6 +14,7 @@ export const HERRAMIENTAS = [
   { id: 'inclinacion', corto: 'Inclin.', icono: '⦣', nombre: 'Inclinación respecto a la vertical (tronco, tibia…)', tecla: 'K' },
   { id: 'vertical', corto: 'Vertical', icono: '┆', nombre: 'Línea vertical de referencia', tecla: 'Y' },
   { id: 'horizontal', corto: 'Horiz.', icono: '┄', nombre: 'Línea horizontal de referencia', tecla: 'J' },
+  { id: 'overstride', corto: 'Overstride', icono: '⟂', nombre: 'Overstriding: de la cadera al talón en el contacto', tecla: 'S', soloCarrera: true },
   { id: 'borrar', corto: 'Borrar', icono: '⌫', nombre: 'Borrar (toca un dibujo)', tecla: 'E' },
 ];
 
@@ -21,12 +22,12 @@ export const COLORES = ['#ff3b30', '#ffcc00', '#34c759', '#00c7ff', '#2f6bff', '
 
 export default function Toolbar({
   herramienta, setHerramienta, color, setColor, grosor, setGrosor,
-  onDeshacer, onRehacer, puedeDeshacer, puedeRehacer, cuadricula, onCuadricula,
+  onDeshacer, onRehacer, puedeDeshacer, puedeRehacer, cuadricula, onCuadricula, esCarrera,
 }) {
   return (
     <div className="toolbar">
       <div className="grupo herramientas">
-        {HERRAMIENTAS.map((h) => (
+        {HERRAMIENTAS.filter((h) => esCarrera || !h.soloCarrera).map((h) => (
           <button
             key={h.id}
             className={'btn-herr' + (herramienta === h.id ? ' activo' : '')}
