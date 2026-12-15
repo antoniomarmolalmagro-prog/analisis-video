@@ -1,0 +1,499 @@
+// Componente principal: une el reproductor, las herramientas de dibujo y las notas.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import VideoStage from './components/VideoStage.jsx';
+import Controls, { VELOCIDADES } from './components/Controls.jsx';
+import Toolbar, { HERRAMIENTAS } from './components/Toolbar.jsx';
+import NotesPanel from './components/NotesPanel.jsx';
+import AnnotationsPanel from './components/AnnotationsPanel.jsx';
+import Ayuda from './components/Ayuda.jsx';
+import { useHistorial } from './hooks/useHistorial.js';
+import {
+  cargarAnalisis, guardarAnalisis, claveVideo, cargarEtiquetas, guardarEtiquetas,
+} from './lib/storage.js';
+
+const DOC_VACIO = { anotaciones: [], notas: [] };
+const FPS_OPCIONES = [24, 25, 30, 50, 60, 120, 240];
+
+export default function App() {
+  // ---------- Vídeo ----------
+  const videoRef = useRef(null);
+  const [archivo, setArchivo] = useState(null);
+  const [url, setUrl] = useState(null);
+  const [errorVideo, setErrorVideo] = useState(null);
+  const [tiempo, setTiempo] = useState(0);
+  const [duracion, setDuracion] = useState(0);
+  const [reproduciendo, setReproduciendo] = useState(false);
+  const [velocidad, setVelocidad] = useState(1);
+  const [fpsAuto, setFpsAuto] = useState(30);
+  const [fpsManual, setFpsManual] = useState(null); // null = automático
+  const fps = fpsManual || fpsAuto;
+
+  // ---------- Bucle ----------
+  const [entrada, setEntrada] = useState(null);
+  const [salida, setSalida] = useState(null);
+  const [bucle, setBucle] = useState(false);
+
+  // ---------- Zoom ----------
+  const [zoom, setZoom] = useState({ escala: 1, x: 0, y: 0 });
+
+  // ---------- Dibujo ----------
+  const [herramienta, setHerramienta] = useState('flecha');
+  const [color, setColor] = useState('#ff3b30');
+  const [grosor, setGrosor] = useState(4);
+  const [seleccion, setSeleccion] = useState(null);
+  const [duracionDefecto, setDuracionDefecto] = useState(null); // null = hasta que lo borre
+
+  // ---------- Documento (dibujos + notas) con deshacer/rehacer ----------
+  const { doc, cambiar, deshacer, rehacer, reiniciar, puedeDeshacer, puedeRehacer } = useHistorial(DOC_VACIO);
+
+  // ---------- Interfaz ----------
+  const [pestaña, setPestaña] = useState('notas');
+  const [etiquetas, setEtiquetasEstado] = useState(cargarEtiquetas);
+  const [aviso, setAviso] = useState(null);
+  const [verAyuda, setVerAyuda] = useState(false);
+  const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
+  const textareaNotaRef = useRef(null);
+  const inputArchivoRef = useRef(null);
+
+  const setEtiquetas = (lista) => { setEtiquetasEstado(lista); guardarEtiquetas(lista); };
+  const mostrarAviso = useCallback((texto) => {
+    setAviso(texto);
+    clearTimeout(mostrarAviso.t);
+    mostrarAviso.t = setTimeout(() => setAviso(null), 3500);
+  }, []);
+
+  // =====================================================================
+  // Abrir un vídeo
+  // =====================================================================
+  const abrirArchivo = (file) => {
+    if (!file) return;
+    if (url) URL.revokeObjectURL(url);
+    setArchivo(file);
+    setUrl(URL.createObjectURL(file));
+    setErrorVideo(null);
+    setTiempo(0);
+    setDuracion(0);
+    setReproduciendo(false);
+    setZoom({ escala: 1, x: 0, y: 0 });
+    setSeleccion(null);
+    setFpsAuto(30);
+    setFpsManual(null);
+    muestrasFps.current = [];
+    // Recuperar el trabajo anterior sobre este mismo vídeo, si lo hay.
+    const previo = cargarAnalisis(claveVideo(file));
+    if (previo?.doc) {
+      reiniciar(previo.doc);
+      setEntrada(previo.entrada ?? null);
+      setSalida(previo.salida ?? null);
+      mostrarAviso('Se ha recuperado el trabajo anterior sobre este vídeo.');
+    } else {
+      reiniciar(DOC_VACIO);
+      setEntrada(null);
+      setSalida(null);
+    }
+    setBucle(false);
+  };
+
+  // Guardado automático en el navegador (medio segundo después del último cambio).
+  useEffect(() => {
+    if (!archivo) return;
+    const t = setTimeout(() => guardarAnalisis(claveVideo(archivo), { doc, entrada, salida }), 500);
+    return () => clearTimeout(t);
+  }, [archivo, doc, entrada, salida]);
+
+  // =====================================================================
+  // Reproducción
+  // =====================================================================
+  const video = () => videoRef.current;
+
+  const playPausa = useCallback(() => {
+    const v = video();
+    if (!v || errorVideo) return;
+    if (v.paused) {
+      // Si el bucle está activo y estamos fuera del tramo, empezar desde la entrada.
+      if (bucle) {
+        const ini = entrada ?? 0, fin = salida ?? v.duration;
+        if (v.currentTime < ini || v.currentTime >= fin - 0.01) v.currentTime = ini;
+      }
+      v.play().catch(() => {});
+    } else {
+      v.pause();
+    }
+  }, [bucle, entrada, salida, errorVideo]);
+
+  const pausar = useCallback(() => video()?.pause(), []);
+
+  const ir = useCallback((t) => {
+    const v = video();
+    if (!v || !Number.isFinite(v.duration)) return;
+    v.currentTime = Math.max(0, Math.min(v.duration, t));
+    objetivoPaso.current = null;
+    setTiempo(v.currentTime);
+  }, []);
+
+  // Avanzar / retroceder un fotograma. Se apunta al centro del fotograma para que
+  // el navegador muestre exactamente el que toca.
+  const objetivoPaso = useRef(null);
+  const paso = useCallback((dir) => {
+    const v = video();
+    if (!v) return;
+    v.pause();
+    const actual = v.seeking && objetivoPaso.current != null ? objetivoPaso.current : v.currentTime;
+    const indice = Math.floor(actual * fps + 0.01) + dir;
+    const destino = Math.max(0, Math.min(v.duration - 0.001, (indice + 0.5) / fps));
+    objetivoPaso.current = destino;
+    v.currentTime = destino;
+    setTiempo(destino);
+  }, [fps]);
+
+  const saltar = useCallback((seg) => ir((video()?.currentTime || 0) + seg), [ir]);
+
+  const cambiarVelocidad = useCallback((v) => {
+    setVelocidad(v);
+    if (video()) video().playbackRate = v;
+  }, []);
+
+  const velocidadRelativa = useCallback((dir) => {
+    const i = VELOCIDADES.indexOf(velocidad);
+    const j = Math.max(0, Math.min(VELOCIDADES.length - 1, (i < 0 ? 4 : i) + dir));
+    cambiarVelocidad(VELOCIDADES[j]);
+    mostrarAviso(`Velocidad ${String(VELOCIDADES[j]).replace('.', ',')}×`);
+  }, [velocidad, cambiarVelocidad, mostrarAviso]);
+
+  // Bucle de actualización: tiempo en pantalla + control del bucle entrada/salida.
+  const vivo = useRef({});
+  vivo.current = { bucle, entrada, salida };
+  useEffect(() => {
+    let id;
+    let ultimo = -1;
+    const tick = () => {
+      id = requestAnimationFrame(tick);
+      const v = videoRef.current;
+      if (!v) return;
+      const { bucle: b, entrada: e, salida: s } = vivo.current;
+      if (b && !v.paused) {
+        const ini = e ?? 0, fin = s ?? v.duration;
+        if (fin > ini && v.currentTime >= fin) v.currentTime = ini;
+      }
+      if (Math.abs(v.currentTime - ultimo) > 0.005) {
+        ultimo = v.currentTime;
+        setTiempo(v.currentTime);
+      }
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  // Estimar los fotogramas por segundo del vídeo mientras se reproduce.
+  const muestrasFps = useRef([]);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !url || !('requestVideoFrameCallback' in HTMLVideoElement.prototype)) return;
+    let anterior = null;
+    let activo = true;
+    const cb = (_ahora, meta) => {
+      if (!activo) return;
+      if (anterior && meta.presentedFrames === anterior.presentedFrames + 1) {
+        const d = meta.mediaTime - anterior.mediaTime;
+        if (d > 0.002 && d < 0.2) muestrasFps.current.push(d);
+        if (muestrasFps.current.length >= 8) {
+          const minimo = Math.min(...muestrasFps.current.slice(-60));
+          const estimado = 1 / minimo;
+          // Redondear al valor estándar más cercano.
+          const cercano = FPS_OPCIONES.reduce((a, b) => (Math.abs(b - estimado) < Math.abs(a - estimado) ? b : a));
+          setFpsAuto(cercano);
+        }
+      }
+      anterior = meta;
+      v.requestVideoFrameCallback(cb);
+    };
+    v.requestVideoFrameCallback(cb);
+    return () => { activo = false; };
+  }, [url]);
+
+  // =====================================================================
+  // Bucle (entrada / salida)
+  // =====================================================================
+  const marcarEntrada = useCallback(() => {
+    const t = video()?.currentTime ?? 0;
+    setEntrada(t);
+    if (salida != null && salida <= t) setSalida(null);
+    mostrarAviso('Entrada del bucle marcada');
+  }, [salida, mostrarAviso]);
+
+  const marcarSalida = useCallback(() => {
+    const t = video()?.currentTime ?? 0;
+    setSalida(t);
+    if (entrada != null && entrada >= t) setEntrada(null);
+    setBucle(true);
+    mostrarAviso('Salida del bucle marcada: bucle activado');
+  }, [entrada, mostrarAviso]);
+
+  const alternarBucle = useCallback(() => {
+    setBucle((b) => {
+      mostrarAviso(b ? 'Bucle desactivado' : 'Bucle activado');
+      return !b;
+    });
+  }, [mostrarAviso]);
+
+  // =====================================================================
+  // Dibujos y notas
+  // =====================================================================
+  const crearAnotacion = useCallback((a) => {
+    const fin = duracionDefecto == null ? null : a.inicio + duracionDefecto;
+    cambiar((d) => ({ ...d, anotaciones: [...d.anotaciones, { ...a, fin }] }));
+  }, [cambiar, duracionDefecto]);
+
+  const borrarAnotacion = useCallback((id) => {
+    cambiar((d) => ({ ...d, anotaciones: d.anotaciones.filter((a) => a.id !== id) }));
+    setSeleccion((s) => (s === id ? null : s));
+  }, [cambiar]);
+
+  const modificarAnotacion = useCallback((id, cambios) => {
+    cambiar((d) => ({ ...d, anotaciones: d.anotaciones.map((a) => (a.id === id ? { ...a, ...cambios } : a)) }));
+  }, [cambiar]);
+
+  // Cambiar color/grosor con un dibujo seleccionado lo aplica también a ese dibujo.
+  const elegirColor = (c) => { setColor(c); if (seleccion) modificarAnotacion(seleccion, { color: c }); };
+  const elegirGrosor = (g) => { setGrosor(g); if (seleccion) modificarAnotacion(seleccion, { grosor: g }); };
+
+  const añadirNota = (n) => {
+    cambiar((d) => ({ ...d, notas: [...d.notas, n] }));
+    mostrarAviso('Nota añadida');
+  };
+  const editarNota = (id, cambios) =>
+    cambiar((d) => ({ ...d, notas: d.notas.map((n) => (n.id === id ? { ...n, ...cambios } : n)) }));
+  const borrarNota = (id) => cambiar((d) => ({ ...d, notas: d.notas.filter((n) => n.id !== id) }));
+
+  // =====================================================================
+  // Atajos de teclado
+  // =====================================================================
+  useEffect(() => {
+    const alPulsarTecla = (e) => {
+      const etiqueta = e.target.tagName;
+      if (etiqueta === 'INPUT' || etiqueta === 'TEXTAREA' || etiqueta === 'SELECT') {
+        if (e.key === 'Escape') e.target.blur();
+        return;
+      }
+      if (!url) return;
+      const ctrl = e.ctrlKey || e.metaKey;
+      const tecla = e.key.toLowerCase();
+
+      if (ctrl && tecla === 'z' && !e.shiftKey) { e.preventDefault(); deshacer(); return; }
+      if (ctrl && (tecla === 'y' || (tecla === 'z' && e.shiftKey))) { e.preventDefault(); rehacer(); return; }
+      if (ctrl) return;
+
+      switch (e.key) {
+        case ' ': e.preventDefault(); playPausa(); return;
+        case 'ArrowRight': e.preventDefault(); e.shiftKey ? saltar(1) : paso(1); return;
+        case 'ArrowLeft': e.preventDefault(); e.shiftKey ? saltar(-1) : paso(-1); return;
+        case '.': paso(1); return;
+        case ',': paso(-1); return;
+        case '+': velocidadRelativa(1); return;
+        case '-': velocidadRelativa(-1); return;
+        case 'Home': ir(entrada ?? 0); return;
+        case 'Delete':
+        case 'Backspace':
+          if (seleccion) { e.preventDefault(); borrarAnotacion(seleccion); }
+          return;
+        case 'Escape': setSeleccion(null); setVerAyuda(false); return;
+        case '?': setVerAyuda((v) => !v); return;
+        default: break;
+      }
+      switch (tecla) {
+        case 'i': marcarEntrada(); return;
+        case 'o': marcarSalida(); return;
+        case 'b': alternarBucle(); return;
+        case '0': setZoom({ escala: 1, x: 0, y: 0 }); return;
+        case 'n': e.preventDefault(); setPestaña('notas'); setTimeout(() => textareaNotaRef.current?.focus(), 0); return;
+        default: {
+          const h = HERRAMIENTAS.find((x) => x.tecla.toLowerCase() === tecla);
+          if (h) setHerramienta(h.id);
+        }
+      }
+    };
+    window.addEventListener('keydown', alPulsarTecla);
+    return () => window.removeEventListener('keydown', alPulsarTecla);
+  }, [url, playPausa, paso, saltar, ir, velocidadRelativa, marcarEntrada, marcarSalida, alternarBucle,
+    deshacer, rehacer, seleccion, borrarAnotacion, entrada]);
+
+  // =====================================================================
+  // Arrastrar y soltar un archivo sobre la ventana
+  // =====================================================================
+  const alSoltarArchivo = (e) => {
+    e.preventDefault();
+    setArrastrandoArchivo(false);
+    const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(x.name));
+    if (f) abrirArchivo(f);
+  };
+
+  // =====================================================================
+  // Interfaz
+  // =====================================================================
+  const selectorArchivo = (
+    <input
+      ref={inputArchivoRef}
+      type="file"
+      accept="video/*,.mov,.mp4,.m4v"
+      hidden
+      onChange={(e) => { abrirArchivo(e.target.files[0]); e.target.value = ''; }}
+    />
+  );
+
+  return (
+    <div
+      className={'app' + (arrastrandoArchivo ? ' soltando' : '')}
+      onDragOver={(e) => { e.preventDefault(); setArrastrandoArchivo(true); }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setArrastrandoArchivo(false); }}
+      onDrop={alSoltarArchivo}
+    >
+      {selectorArchivo}
+
+      <header className="cabecera">
+        <strong className="titulo">Análisis de vídeo</strong>
+        {archivo && <span className="nombre-archivo" title={archivo.name}>{archivo.name}</span>}
+        <div className="espacio" />
+        {url && (
+          <button className="btn-sec" onClick={() => inputArchivoRef.current.click()}>Abrir otro vídeo</button>
+        )}
+        <button className="btn-sec" onClick={() => setVerAyuda(true)} title="Atajos de teclado (?)">Ayuda</button>
+      </header>
+
+      {!url ? (
+        <Bienvenida onAbrir={() => inputArchivoRef.current.click()} />
+      ) : (
+        <main className="principal">
+          <section className="zona-video">
+            <Toolbar
+              herramienta={herramienta} setHerramienta={setHerramienta}
+              color={color} setColor={elegirColor} grosor={grosor} setGrosor={elegirGrosor}
+              onDeshacer={deshacer} onRehacer={rehacer} puedeDeshacer={puedeDeshacer} puedeRehacer={puedeRehacer}
+            />
+
+            {errorVideo ? (
+              <ErrorFormato tipo={errorVideo} archivo={archivo} onAbrir={() => inputArchivoRef.current.click()} />
+            ) : (
+              <VideoStage
+                videoRef={videoRef}
+                url={url}
+                herramienta={herramienta}
+                color={color}
+                grosor={grosor}
+                anotaciones={doc.anotaciones}
+                seleccion={seleccion}
+                zoom={zoom}
+                setZoom={setZoom}
+                onCrear={crearAnotacion}
+                onBorrar={borrarAnotacion}
+                onSeleccionar={setSeleccion}
+                onMover={(id, puntos) => modificarAnotacion(id, { puntos })}
+                onVideoListo={() => {
+                  const v = videoRef.current;
+                  setDuracion(v.duration);
+                  v.playbackRate = velocidad;
+                  v.onplay = () => setReproduciendo(true);
+                  v.onpause = () => setReproduciendo(false);
+                  v.onended = () => setReproduciendo(false);
+                  v.ondurationchange = () => setDuracion(v.duration);
+                }}
+                onErrorVideo={setErrorVideo}
+              />
+            )}
+
+            <Controls
+              tiempo={tiempo} duracion={duracion} reproduciendo={reproduciendo} velocidad={velocidad} fps={fps}
+              entrada={entrada} salida={salida} bucle={bucle}
+              notas={doc.notas} anotaciones={doc.anotaciones}
+              onPlay={playPausa} onPaso={paso} onSaltar={saltar} onIr={ir} onVelocidad={cambiarVelocidad}
+              onMarcarEntrada={marcarEntrada} onMarcarSalida={marcarSalida} onBucle={alternarBucle}
+              onQuitarBucle={() => { setEntrada(null); setSalida(null); setBucle(false); }}
+            />
+            <div className="fila-fps tenue">
+              Fotogramas por segundo:&nbsp;
+              <select value={fpsManual ?? ''} onChange={(e) => setFpsManual(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Automático ({fpsAuto})</option>
+                {FPS_OPCIONES.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+              <span className="pista-fps">Si es un vídeo a cámara lenta del iPhone, elige 120 o 240.</span>
+            </div>
+          </section>
+
+          <aside className="panel-lateral">
+            <div className="pestañas">
+              <button className={pestaña === 'notas' ? 'activo' : ''} onClick={() => setPestaña('notas')}>
+                Notas ({doc.notas.length})
+              </button>
+              <button className={pestaña === 'dibujos' ? 'activo' : ''} onClick={() => setPestaña('dibujos')}>
+                Dibujos ({doc.anotaciones.length})
+              </button>
+            </div>
+            {pestaña === 'notas' ? (
+              <NotesPanel
+                notas={doc.notas} tiempo={tiempo} etiquetas={etiquetas} setEtiquetas={setEtiquetas}
+                onAñadir={añadirNota} onEditar={editarNota} onBorrar={borrarNota} onIr={ir}
+                onPausar={pausar} textareaRef={textareaNotaRef}
+              />
+            ) : (
+              <AnnotationsPanel
+                anotaciones={doc.anotaciones} tiempo={tiempo} seleccion={seleccion}
+                duracionDefecto={duracionDefecto} setDuracionDefecto={setDuracionDefecto}
+                onSeleccionar={(id) => { setSeleccion(id); setHerramienta('seleccionar'); }}
+                onCambiarTiempos={modificarAnotacion}
+                onBorrar={borrarAnotacion}
+                onBorrarTodo={() => {
+                  cambiar((d) => ({ ...d, anotaciones: [] }));
+                  setSeleccion(null);
+                  mostrarAviso('Dibujos borrados. Puedes deshacerlo con ↶');
+                }}
+                onIr={ir}
+              />
+            )}
+          </aside>
+        </main>
+      )}
+
+      {aviso && <div className="aviso" role="status">{aviso}</div>}
+      {verAyuda && <Ayuda onCerrar={() => setVerAyuda(false)} />}
+    </div>
+  );
+}
+
+function Bienvenida({ onAbrir }) {
+  return (
+    <div className="bienvenida">
+      <h1>Analiza un vídeo de entrenamiento</h1>
+      <p>Abre un vídeo de tu ordenador o de tu móvil. Nada se sube a internet: todo ocurre en este navegador.</p>
+      <button className="btn-primario grande" onClick={onAbrir}>Abrir vídeo</button>
+      <p className="tenue">En el ordenador también puedes arrastrar el vídeo a esta ventana.</p>
+    </div>
+  );
+}
+
+function ErrorFormato({ tipo, archivo, onAbrir }) {
+  const esMov = /\.mov$/i.test(archivo?.name || '');
+  return (
+    <div className="error-formato">
+      <h2>Este navegador no puede mostrar este vídeo</h2>
+      <p>
+        {tipo === 'sin-imagen'
+          ? 'El archivo se abre, pero el navegador no sabe descodificar su imagen.'
+          : 'El navegador no reconoce el formato del archivo.'}
+        {esMov && ' Casi siempre ocurre con vídeos de iPhone grabados en formato HEVC ("Alta eficiencia").'}
+      </p>
+      <h3>Soluciones, de más fácil a menos:</h3>
+      <ol>
+        <li>
+          <strong>Windows:</strong> instala desde Microsoft Store la extensión «Extensiones de vídeo HEVC»
+          (cuesta 0,99 €), reinicia Chrome/Edge y vuelve a abrir el vídeo.
+        </li>
+        <li><strong>Mac:</strong> actualiza Chrome a la última versión; en Mac suele funcionar.</li>
+        <li>
+          Pide al cliente que en el iPhone active <em>Ajustes → Cámara → Formatos → «Más compatible»</em>
+          para los próximos vídeos.
+        </li>
+        <li>La conversión automática dentro de la app llegará en una fase posterior.</li>
+      </ol>
+      <button className="btn-primario" onClick={onAbrir}>Abrir otro vídeo</button>
+    </div>
+  );
+}

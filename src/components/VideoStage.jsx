@@ -1,0 +1,369 @@
+// Escenario del vídeo: muestra el vídeo, el lienzo de dibujo encima,
+// y gestiona el zoom, el desplazamiento y el dibujo con ratón o dedo.
+import React, { useEffect, useRef, useState } from 'react';
+import { dibujarAnotacion, esVisible, factorEscala, tocaAnotacion } from '../lib/draw.js';
+import { uid } from '../lib/time.js';
+
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 8;
+const HERRAMIENTAS_DIBUJO = ['libre', 'linea', 'flecha', 'circulo', 'rect'];
+
+export default function VideoStage({
+  videoRef,
+  url,
+  herramienta,
+  color,
+  grosor,
+  anotaciones,
+  seleccion,
+  zoom,
+  setZoom,
+  onCrear,      // (anotacion) => void
+  onBorrar,     // (id) => void
+  onSeleccionar,// (id | null) => void
+  onMover,      // (id, puntos) => void
+  onVideoListo, // () => void
+  onErrorVideo, // (mensaje) => void
+}) {
+  const escenarioRef = useRef(null);
+  const canvasRef = useRef(null);
+  const [caja, setCaja] = useState({ w: 0, h: 0, left: 0, top: 0 }); // tamaño del vídeo en pantalla
+  const [dimVideo, setDimVideo] = useState({ w: 0, h: 0 }); // resolución real del vídeo
+  const [textoPendiente, setTextoPendiente] = useState(null); // casilla para escribir un texto
+
+  // Referencias "vivas" para usarlas dentro del bucle de dibujo sin recrearlo.
+  const vivo = useRef({});
+  vivo.current = { anotaciones, seleccion, zoom, dimVideo, caja };
+  const trazoRef = useRef(null);   // anotación que se está dibujando ahora mismo
+  const arrastreRef = useRef(null); // anotación que se está moviendo
+  const punterosRef = useRef(new Map());
+  const gestoRef = useRef(null);   // datos del pellizco/desplazamiento en curso
+
+  // --- Calcular el tamaño del vídeo para que quepa en el escenario ---
+  useEffect(() => {
+    const el = escenarioRef.current;
+    if (!el) return;
+    const calcular = () => {
+      const { w: vw, h: vh } = vivo.current.dimVideo;
+      const cw = el.clientWidth, ch = el.clientHeight;
+      if (!vw || !vh || !cw || !ch) return;
+      const escala = Math.min(cw / vw, ch / vh);
+      const w = vw * escala, h = vh * escala;
+      setCaja({ w, h, left: (cw - w) / 2, top: (ch - h) / 2 });
+    };
+    calcular();
+    const ro = new ResizeObserver(calcular);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [dimVideo]);
+
+  // --- Ajustar la resolución interna del lienzo (más nítido con zoom) ---
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv || !caja.w) return;
+    const dpr = window.devicePixelRatio || 1;
+    const factor = Math.min(dpr * zoom.escala, 4096 / caja.w, 4096 / caja.h);
+    cv.width = Math.round(caja.w * factor);
+    cv.height = Math.round(caja.h * factor);
+  }, [caja, zoom.escala]);
+
+  // --- Bucle de dibujo: repinta las anotaciones visibles en el instante actual ---
+  useEffect(() => {
+    let id;
+    const pintar = () => {
+      id = requestAnimationFrame(pintar);
+      const cv = canvasRef.current, video = videoRef.current;
+      const { anotaciones: lista, seleccion: sel, dimVideo: dv } = vivo.current;
+      if (!cv || !video || !dv.w) return;
+      const ctx = cv.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      // A partir de aquí dibujamos en coordenadas de píxeles del vídeo.
+      ctx.setTransform(cv.width / dv.w, 0, 0, cv.height / dv.h, 0, 0);
+      const k = factorEscala(dv.w, dv.h);
+      const t = video.currentTime;
+      const arr = arrastreRef.current;
+      for (const a of lista) {
+        if (!esVisible(a, t)) continue;
+        const dib = arr && arr.id === a.id ? { ...a, puntos: arr.puntos } : a;
+        dibujarAnotacion(ctx, dib, k, a.id === sel);
+      }
+      if (trazoRef.current) dibujarAnotacion(ctx, trazoRef.current, k);
+    };
+    pintar();
+    return () => cancelAnimationFrame(id);
+  }, [videoRef]);
+
+  // --- Conversión de coordenadas de pantalla a píxeles del vídeo ---
+  const aVideo = (e) => {
+    const r = canvasRef.current.getBoundingClientRect();
+    const { w, h } = vivo.current.dimVideo;
+    return [((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * h];
+  };
+  // Píxeles de vídeo que equivalen a un píxel de pantalla (para tolerancias).
+  const pxVideoPorPxPantalla = () => {
+    const r = canvasRef.current.getBoundingClientRect();
+    return vivo.current.dimVideo.w / r.width;
+  };
+
+  // --- Zoom alrededor de un punto de la pantalla ---
+  const zoomEn = (clientX, clientY, nuevaEscala, base = vivo.current.zoom) => {
+    const s2 = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, nuevaEscala));
+    if (s2 === 1) return setZoom({ escala: 1, x: 0, y: 0 });
+    const r = escenarioRef.current.getBoundingClientRect();
+    const { left, top } = vivo.current.caja;
+    const px = clientX - r.left - left, py = clientY - r.top - top;
+    const lx = (px - base.x) / base.escala, ly = (py - base.y) / base.escala;
+    setZoom({ escala: s2, x: px - lx * s2, y: py - ly * s2 });
+  };
+
+  // Rueda del ratón = zoom (se registra a mano para poder bloquear el scroll de la página).
+  useEffect(() => {
+    const el = escenarioRef.current;
+    if (!el) return;
+    const rueda = (e) => {
+      e.preventDefault();
+      const factor = Math.exp(-e.deltaY * 0.0015);
+      zoomEn(e.clientX, e.clientY, vivo.current.zoom.escala * factor);
+    };
+    el.addEventListener('wheel', rueda, { passive: false });
+    return () => el.removeEventListener('wheel', rueda);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Busca la anotación visible más alta bajo el puntero.
+  const anotacionBajo = (x, y) => {
+    const ctx = canvasRef.current.getContext('2d');
+    const { w, h } = vivo.current.dimVideo;
+    const k = factorEscala(w, h);
+    const t = videoRef.current.currentTime;
+    const tol = 10 * pxVideoPorPxPantalla();
+    const lista = vivo.current.anotaciones;
+    for (let i = lista.length - 1; i >= 0; i--) {
+      const a = lista[i];
+      if (esVisible(a, t) && tocaAnotacion(ctx, a, k, x, y, tol)) return a;
+    }
+    return null;
+  };
+
+  // --- Eventos de puntero (ratón, dedo o lápiz) ---
+  const alPulsar = (e) => {
+    const cv = canvasRef.current;
+    cv.setPointerCapture(e.pointerId);
+    punterosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Dos dedos: pellizco para zoom (cancela lo que se estuviera dibujando).
+    if (punterosRef.current.size === 2) {
+      trazoRef.current = null;
+      arrastreRef.current = null;
+      const [p1, p2] = [...punterosRef.current.values()];
+      gestoRef.current = {
+        tipo: 'pellizco',
+        dist: Math.hypot(p2.x - p1.x, p2.y - p1.y),
+        medio: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 },
+        zoom: { ...vivo.current.zoom },
+      };
+      return;
+    }
+    if (punterosRef.current.size > 2) return;
+
+    // Desplazar: herramienta "mover", botón central o botón derecho.
+    if (herramienta === 'mover' || e.button === 1 || e.button === 2) {
+      gestoRef.current = { tipo: 'desplazar', inicio: { x: e.clientX, y: e.clientY }, zoom: { ...vivo.current.zoom } };
+      return;
+    }
+
+    const [x, y] = aVideo(e);
+
+    if (herramienta === 'borrar') {
+      const a = anotacionBajo(x, y);
+      if (a) onBorrar(a.id);
+      gestoRef.current = { tipo: 'borrar' }; // seguir borrando al arrastrar
+      return;
+    }
+
+    if (herramienta === 'seleccionar') {
+      const a = anotacionBajo(x, y);
+      onSeleccionar(a ? a.id : null);
+      if (a) arrastreRef.current = { id: a.id, origen: [x, y], original: a.puntos, puntos: a.puntos };
+      return;
+    }
+
+    if (herramienta === 'texto') return; // se crea al soltar
+
+    if (HERRAMIENTAS_DIBUJO.includes(herramienta)) {
+      const t = videoRef.current.currentTime;
+      trazoRef.current = {
+        id: uid(),
+        tipo: herramienta,
+        puntos: herramienta === 'libre' ? [[x, y]] : [[x, y], [x, y]],
+        color,
+        grosor,
+        inicio: t,
+        fin: null,
+      };
+    }
+  };
+
+  const alMover = (e) => {
+    if (!punterosRef.current.has(e.pointerId)) return;
+    punterosRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gestoRef.current;
+
+    if (g?.tipo === 'pellizco' && punterosRef.current.size >= 2) {
+      const [p1, p2] = [...punterosRef.current.values()];
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const medio = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      // Zoom alrededor del punto medio inicial + desplazamiento por el movimiento de los dedos.
+      const base = { ...g.zoom, x: g.zoom.x + (medio.x - g.medio.x), y: g.zoom.y + (medio.y - g.medio.y) };
+      zoomEn(medio.x, medio.y, (g.zoom.escala * dist) / g.dist, base);
+      return;
+    }
+    if (g?.tipo === 'desplazar') {
+      if (g.zoom.escala <= 1) return;
+      setZoom({ ...g.zoom, x: g.zoom.x + e.clientX - g.inicio.x, y: g.zoom.y + e.clientY - g.inicio.y });
+      return;
+    }
+    if (g?.tipo === 'borrar') {
+      const [x, y] = aVideo(e);
+      const a = anotacionBajo(x, y);
+      if (a) onBorrar(a.id);
+      return;
+    }
+
+    const [x, y] = aVideo(e);
+    const arr = arrastreRef.current;
+    if (arr) {
+      const dx = x - arr.origen[0], dy = y - arr.origen[1];
+      arr.puntos = arr.original.map(([px, py]) => [px + dx, py + dy]);
+      return;
+    }
+    const tr = trazoRef.current;
+    if (!tr) return;
+    if (tr.tipo === 'libre') {
+      const ult = tr.puntos[tr.puntos.length - 1];
+      if (Math.hypot(x - ult[0], y - ult[1]) > 1.5 * pxVideoPorPxPantalla()) tr.puntos.push([x, y]);
+    } else {
+      tr.puntos[1] = [x, y];
+    }
+  };
+
+  const alSoltar = (e) => {
+    const eraUnico = punterosRef.current.size === 1;
+    punterosRef.current.delete(e.pointerId);
+    const g = gestoRef.current;
+    if (g) {
+      // El gesto termina cuando se levantan todos los dedos.
+      if (punterosRef.current.size === 0) gestoRef.current = null;
+      return;
+    }
+    if (!eraUnico) return;
+
+    if (herramienta === 'texto') {
+      // Mostrar una casilla de texto donde se ha pulsado.
+      const r = escenarioRef.current.getBoundingClientRect();
+      setTextoPendiente({
+        pantalla: { x: e.clientX - r.left, y: e.clientY - r.top },
+        video: aVideo(e),
+        inicio: videoRef.current.currentTime,
+        valor: '',
+      });
+      return;
+    }
+
+    const arr = arrastreRef.current;
+    if (arr) {
+      arrastreRef.current = null;
+      if (arr.puntos !== arr.original) onMover(arr.id, arr.puntos);
+      return;
+    }
+
+    const tr = trazoRef.current;
+    trazoRef.current = null;
+    if (!tr) return;
+    // Descartar figuras demasiado pequeñas (clic accidental), salvo puntos a mano alzada.
+    if (tr.tipo !== 'libre') {
+      const [a0, a1] = tr.puntos;
+      if (Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) < 4 * pxVideoPorPxPantalla()) return;
+    }
+    onCrear(tr);
+  };
+
+  // --- Eventos del vídeo ---
+  const alCargarMetadatos = () => {
+    const v = videoRef.current;
+    if (!v.videoWidth || !v.videoHeight) {
+      onErrorVideo('sin-imagen');
+      return;
+    }
+    setDimVideo({ w: v.videoWidth, h: v.videoHeight });
+    onVideoListo();
+  };
+
+  // Confirmar el texto escrito en la casilla.
+  const confirmarTexto = () => {
+    const tp = textoPendiente;
+    setTextoPendiente(null);
+    if (!tp || !tp.valor.trim()) return;
+    onCrear({
+      id: uid(), tipo: 'texto', puntos: [tp.video], texto: tp.valor.trim(),
+      tamano: 20 + grosor * 5, color, grosor, inicio: tp.inicio, fin: null,
+    });
+  };
+
+  const cursor = {
+    mover: zoom.escala > 1 ? 'grab' : 'default',
+    seleccionar: 'default',
+    borrar: 'not-allowed',
+    texto: 'text',
+  }[herramienta] || 'crosshair';
+
+  return (
+    <div className="escenario" ref={escenarioRef} onContextMenu={(e) => e.preventDefault()}>
+      <div
+        className="lienzo"
+        style={{
+          width: caja.w, height: caja.h, left: caja.left, top: caja.top,
+          transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.escala})`,
+        }}
+      >
+        <video
+          ref={videoRef}
+          src={url}
+          playsInline
+          preload="auto"
+          onLoadedMetadata={alCargarMetadatos}
+          onError={() => onErrorVideo('formato')}
+        />
+        <canvas
+          ref={canvasRef}
+          style={{ cursor }}
+          onPointerDown={alPulsar}
+          onPointerMove={alMover}
+          onPointerUp={alSoltar}
+          onPointerCancel={alSoltar}
+        />
+      </div>
+      {textoPendiente && (
+        <input
+          className="casilla-texto"
+          autoFocus
+          style={{ left: textoPendiente.pantalla.x, top: textoPendiente.pantalla.y, color }}
+          placeholder="Escribe y pulsa Intro"
+          value={textoPendiente.valor}
+          onChange={(e) => setTextoPendiente({ ...textoPendiente, valor: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') confirmarTexto();
+            if (e.key === 'Escape') setTextoPendiente(null);
+          }}
+          onBlur={confirmarTexto}
+        />
+      )}
+      {zoom.escala > 1 && (
+        <button className="chip-zoom" onClick={() => setZoom({ escala: 1, x: 0, y: 0 })} title="Quitar zoom (0)">
+          {zoom.escala.toFixed(1)}× · Quitar zoom
+        </button>
+      )}
+    </div>
+  );
+}
