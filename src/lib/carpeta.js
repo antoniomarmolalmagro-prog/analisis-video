@@ -15,6 +15,7 @@ import { leer, escribir } from './idb.js';
 import { leerAudio, guardarAudio } from './audioDB.js';
 import { calcularCarrera } from './carrera.js';
 import { medidaOverstride, textoMedida } from './draw.js';
+import { resumenBarra } from './barra.js';
 
 export const VERSION_FORMATO = 1;
 
@@ -291,6 +292,8 @@ export function resumir(doc) {
   for (const [id, { etiqueta, valores }] of Object.entries(porPlantilla)) {
     resumen.medidas[id] = { etiqueta, media: valores.reduce((s, x) => s + x, 0) / valores.length, n: valores.length };
   }
+  const barra = doc.tipo !== 'carrera' ? resumenBarra(doc) : null;
+  if (barra) resumen.barra = barra;
   if (doc.tipo === 'carrera' && doc.carrera) {
     const r = calcularCarrera(doc.carrera);
     resumen.cadencia = r.cadencia;

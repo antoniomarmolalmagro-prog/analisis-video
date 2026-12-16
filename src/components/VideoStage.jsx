@@ -26,6 +26,7 @@ export default function VideoStage({
   plantilla,    // medida de carrera en curso (nombre, ayuda...) o null
   propsNuevas,  // propiedades extra para la próxima anotación (plantilla, etiqueta, lado...)
   onCancelarPlantilla,
+  onPunto,      // herramienta 'barra': (punto [x, y] en píxeles del vídeo) => void
   onBorrar,     // (id) => void
   onSeleccionar,// (id | null) => void
   onMover,      // (id, puntos) => void
@@ -105,12 +106,13 @@ export default function VideoStage({
       ctx.setTransform(cv.width / dv.w, 0, 0, cv.height / dv.h, 0, 0);
       const k = factorEscala(dv.w, dv.h);
       const t = video.currentTime;
+      const dvt = { w: dv.w, h: dv.h, t }; // el instante sirve para la trayectoria de la barra
       if (n) dibujarCuadricula(ctx, dv, n, k);
       const arr = arrastreRef.current;
       for (const a of lista) {
         if (!esVisible(a, t)) continue;
         const dib = arr && arr.id === a.id ? { ...a, puntos: arr.puntos } : a;
-        dibujarAnotacion(ctx, dib, k, a.id === sel, dv);
+        dibujarAnotacion(ctx, dib, k, a.id === sel, dvt);
       }
       if (trazoRef.current) dibujarAnotacion(ctx, trazoRef.current, k, false, dv);
       const ang = anguloRef.current;
@@ -260,7 +262,7 @@ export default function VideoStage({
       }
       const a = anotacionBajo(x, y);
       onSeleccionar(a ? a.id : null);
-      if (a) arrastreRef.current = { id: a.id, origen: [x, y], original: a.puntos, puntos: a.puntos };
+      if (a && a.tipo !== 'trayectoria') arrastreRef.current = { id: a.id, origen: [x, y], original: a.puntos, puntos: a.puntos };
       return;
     }
 
@@ -281,6 +283,9 @@ export default function VideoStage({
       moverLupa(e);
       return;
     }
+
+    // Marcar la barra: el punto se elige al levantar el dedo (con lupa para afinar).
+    if (herramienta === 'barra') { moverLupa(e); return; }
 
     // Texto y líneas de referencia se crean al soltar.
     if (herramienta === 'texto' || HERRAMIENTAS_CLIC.includes(herramienta)) return;
@@ -406,6 +411,11 @@ export default function VideoStage({
         // Queda seleccionado para poder ajustar sus puntos al momento.
         onSeleccionar(ang.base.id);
       }
+      return;
+    }
+
+    if (herramienta === 'barra') {
+      if (e.type !== 'pointercancel') onPunto?.(aVideo(e));
       return;
     }
 

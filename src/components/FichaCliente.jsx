@@ -105,6 +105,11 @@ export default function FichaCliente({ cliente, onVolver, onAbrirAnalisis, onCli
                   {a.resumen?.secundarias > 0 && <span className="chip mini prio-c-secundaria">{a.resumen.secundarias} secundaria{a.resumen.secundarias > 1 ? 's' : ''}</span>}
                   {a.resumen?.positivos > 0 && <span className="chip mini prio-c-positivo">{a.resumen.positivos} positivo{a.resumen.positivos > 1 ? 's' : ''}</span>}
                   {a.resumen?.cadencia && <span className="chip mini">{Math.round(a.resumen.cadencia)} ppm</span>}
+                  {a.resumen?.barra && (
+                    <span className="chip mini">
+                      {a.resumen.barra.reps} reps{a.resumen.barra.perdida != null ? ` · pérdida ${Math.round(a.resumen.barra.perdida)} %` : ''}
+                    </span>
+                  )}
                 </span>
                 <span className="fa-abrir">Abrir →</span>
               </button>
@@ -197,7 +202,17 @@ function Evolucion({ analisis }) {
   const porEjercicio = {};
   for (const a of cronologico) (porEjercicio[a.ejercicio] = porEjercicio[a.ejercicio] || []).push(a);
 
-  const hayGraficas = cadencia.length || overstride.length || tibia.length;
+  // Velocidad de la barra: una gráfica por ejercicio (no tiene sentido mezclar sentadilla y press banca).
+  const graficasBarra = [];
+  for (const [ej, lista] of Object.entries(porEjercicio)) {
+    const conBarra = lista.filter((a) => a.resumen?.barra);
+    const perdida = conBarra.filter((a) => a.resumen.barra.perdida != null).map((a) => ({ fecha: a.fecha, valor: a.resumen.barra.perdida, etiqueta: `${a.resumen.barra.reps} reps` }));
+    const v1 = conBarra.filter((a) => a.resumen.barra.v1 != null).map((a) => ({ fecha: a.fecha, valor: a.resumen.barra.v1 }));
+    if (perdida.length) graficasBarra.push(<GraficaEvolucion key={`p-${ej}`} titulo={`Pérdida de velocidad · ${ej}`} unidad="%" puntos={perdida} />);
+    if (v1.length) graficasBarra.push(<GraficaEvolucion key={`v-${ej}`} titulo={`Velocidad 1.ª rep. · ${ej}`} unidad="m/s" decimales={2} puntos={v1} ayuda="Con el mismo peso, más velocidad = más fuerte." />);
+  }
+
+  const hayGraficas = cadencia.length || overstride.length || tibia.length || graficasBarra.length;
   const hayCorrecciones = cronologico.some((a) => a.resumen && Object.keys(a.resumen.etiquetas || {}).length);
   if (!hayGraficas && !hayCorrecciones) return null;
 
@@ -211,6 +226,7 @@ function Evolucion({ analisis }) {
             <GraficaEvolucion titulo="Overstriding" unidad="% pierna" puntos={overstride} ayuda="Más bajo = el pie apoya más cerca de la vertical de la cadera." />
           )}
           {tibia.length > 0 && <GraficaEvolucion titulo="Ángulo de la tibia en el contacto" unidad="°" puntos={tibia} />}
+          {graficasBarra}
         </div>
       ) : null}
       {hayCorrecciones && Object.entries(porEjercicio).map(([ej, lista]) => <Correcciones key={ej} ejercicio={ej} lista={lista} />)}

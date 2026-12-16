@@ -73,8 +73,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 .grupo { display: flex; align-items: center; gap: 4px; }
 .btn-herr {
-  width: 38px; height: 38px; border-radius: var(--radio); border: 1px solid transparent;
-  background: transparent; font-size: 18px; line-height: 1;
+  min-width: 50px; height: 46px; padding: 3px 4px; border-radius: var(--radio); border: 1px solid transparent;
+  background: transparent; font-size: 17px; line-height: 1;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
 }
 .btn-herr:hover:not(:disabled) { background: var(--fondo); }
 .btn-herr.activo { background: var(--acento-suave); border-color: var(--acento); color: var(--acento); }
@@ -119,7 +120,8 @@ button:disabled { opacity: 0.4; cursor: default; }
   position: absolute; z-index: 6; border-radius: 50%; border: 3px solid #fff;
   box-shadow: 0 4px 16px rgba(0,0,0,0.5); pointer-events: none;
 }
-.etq-herr { display: none; }
+.etq-herr { display: block; font-size: 10.5px; line-height: 1; color: var(--tenue); white-space: nowrap; }
+.btn-herr.activo .etq-herr { color: var(--acento); font-weight: 600; }
 .chip-zoom {
   position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.65); color: #fff;
   border: 0; border-radius: 999px; padding: 6px 12px; font-size: 13px;
@@ -439,3 +441,17 @@ kbd { background: var(--fondo); border: 1px solid var(--borde); border-radius: 4
 a.btn-sec { text-decoration: none; display: inline-block; }
 .grabando-revision { display: inline-flex; align-items: center; gap: 8px; color: var(--principal); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
 .punto-rec { width: 10px; height: 10px; border-radius: 50%; background: var(--principal); animation: latido 1.2s infinite; }
+
+/* =====================================================================
+   Fase 5: barra
+   ===================================================================== */
+.panel-barra .bloque { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.panel-barra select { max-width: 100%; }
+.num-corto { width: 70px; padding: 4px 6px; border: 1px solid var(--borde); border-radius: 6px; }
+.aviso-barra { border: 1px solid var(--secundaria); background: #fff8eb; border-radius: var(--radio); padding: 8px 10px; }
+.aviso-barra p { margin: 0 0 8px; }
+.tabla-reps td, .tabla-reps th { text-align: right; }
+.tabla-reps tr.excluida td { color: var(--tenue); }
+.tabla-reps .enlace { text-decoration: none; }
+.grafica-reps { width: 100%; height: auto; max-height: 160px; }
+.g-barra { fill: #257de0; }

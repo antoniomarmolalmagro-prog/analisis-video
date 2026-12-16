@@ -5,6 +5,7 @@
 import { videoAuxiliar, buscar, centroFotograma, pintarFotograma, puntosDePausa, NOMBRE_PRIORIDAD } from './exportar.js';
 import { textoMedida, NOMBRES_TIPO } from './draw.js';
 import { calcularCarrera } from './carrera.js';
+import { analizarBarra } from './barra.js';
 import { formatTime } from './time.js';
 
 const A4 = { w: 210, h: 297 };
@@ -96,6 +97,31 @@ export async function crearInforme({ url, doc, fps, cliente, ejercicio, fecha, n
       }
     }
 
+    // --- Velocidad de la barra ---
+    const barra = doc.tipo === 'fuerza' ? analizarBarra(doc) : null;
+    if (barra?.incluidas) {
+      seccion('Velocidad de la barra');
+      const validas = barra.reps.filter((r) => r.incluida);
+      const v1 = validas[0].vMedia;
+      const fmtV = (v) => (barra.unidad ? `${v.toFixed(2).replace('.', ',')} m/s` : `${Math.round((v / v1) * 100)} % de la 1.ª`);
+      if (barra.perdida != null) parrafo(`Pérdida de velocidad de la 1.ª a la última repetición: ${Math.round(barra.perdida)} %`, 12, 'bold');
+      parrafo(`${barra.incluidas} repeticiones. Velocidad media de cada subida:`, 10.5);
+      y += 1;
+      // Imagen de la trayectoria (al final de la última repetición) y, al lado, la lista de repeticiones.
+      const imgWb = video.videoHeight > video.videoWidth ? 50 : 75;
+      const imgHb = Math.min(85, (imgWb * video.videoHeight) / video.videoWidth);
+      const imgWbReal = (imgHb * video.videoWidth) / video.videoHeight;
+      asegurar(imgHb + 4);
+      const ultima = validas[validas.length - 1];
+      const img = await captura(video, doc.anotaciones.map((a) => (a.tipo === 'trayectoria' ? { ...a, oculta: false } : a)), ultima.fin, fps);
+      pdf.addImage(img.url, 'JPEG', M, y, imgWbReal, imgHb);
+      const yIni = y;
+      for (const r of validas) {
+        parrafo(`Rep. ${r.n}:  ${fmtV(r.vMedia)}${r.n > 1 && r.perdida != null ? `   (pérdida ${Math.round(r.perdida)} %)` : ''}`, 10.5, 'normal', RGB.texto, M + imgWbReal + 6, ancho - imgWbReal - 6);
+      }
+      y = Math.max(y, yIni + imgHb) + 4;
+    }
+
     // --- Medidas (ángulos, inclinaciones, overstriding) ---
     const medidas = doc.anotaciones
       .map((a) => ({ a, v: textoMedida(a) }))
@@ -156,7 +182,7 @@ export async function crearInforme({ url, doc, fps, cliente, ejercicio, fecha, n
       y += h + 9;
     }
 
-    if (!doc.notas.length && !medidas.length && !sinNota.length) {
+    if (!doc.notas.length && !medidas.length && !sinNota.length && !barra?.incluidas) {
       y += 6;
       parrafo('Este análisis aún no tiene notas ni dibujos.', 11, 'italic', RGB.tenue);
     }

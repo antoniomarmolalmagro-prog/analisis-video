@@ -1,5 +1,5 @@
 // Componente principal: une el reproductor, las herramientas de dibujo y las notas.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import VideoStage from './components/VideoStage.jsx';
 import Controls, { VELOCIDADES } from './components/Controls.jsx';
 import Toolbar, { HERRAMIENTAS } from './components/Toolbar.jsx';
@@ -13,6 +13,9 @@ import FichaCliente from './components/FichaCliente.jsx';
 import { abrirAnalisis, guardarAnalisisCarpeta } from './lib/carpeta.js';
 import Exportar, { guardarODescargar, nombreBase } from './components/Exportar.jsx';
 import { useRevision } from './hooks/useRevision.js';
+import BarraPanel from './components/BarraPanel.jsx';
+import { BARRA_VACIA, seguirBarra, analizarBarra, trayectoriaDe } from './lib/barra.js';
+import { uid } from './lib/time.js';
 import { CARRERA_VACIA, ETIQUETAS_CARRERA_POR_DEFECTO, calcularCarrera } from './lib/carrera.js';
 import { useHistorial } from './hooks/useHistorial.js';
 import {
@@ -20,10 +23,14 @@ import {
 } from './lib/storage.js';
 
 // Documento del análisis: tipo ('fuerza' | 'carrera'), dibujos, notas y datos de carrera.
-const DOC_VACIO = { tipo: 'fuerza', anotaciones: [], notas: [], carrera: CARRERA_VACIA };
+const DOC_VACIO = { tipo: 'fuerza', anotaciones: [], notas: [], carrera: CARRERA_VACIA, barra: BARRA_VACIA };
 const FPS_OPCIONES = [24, 25, 30, 50, 60, 120, 240];
 // Completa documentos guardados con versiones anteriores (sin tipo o sin datos de carrera).
-const normalizar = (d) => ({ ...DOC_VACIO, ...d, carrera: { ...CARRERA_VACIA, ...(d?.carrera || {}) } });
+const normalizar = (d) => ({
+  ...DOC_VACIO, ...d,
+  carrera: { ...CARRERA_VACIA, ...(d?.carrera || {}) },
+  barra: { ...BARRA_VACIA, ...(d?.barra || {}) },
+});
 
 export default function App() {
   // ---------- Vídeo ----------
@@ -349,7 +356,11 @@ export default function App() {
   // =====================================================================
   const crearAnotacion = useCallback((a) => {
     const fin = duracionDefecto == null ? null : a.inicio + duracionDefecto;
-    cambiar((d) => ({ ...d, anotaciones: [...d.anotaciones, { ...a, fin }] }));
+    // Una nueva medida del disco sustituye a la anterior.
+    cambiar((d) => ({
+      ...d,
+      anotaciones: [...(a.plantilla === 'calibracion' ? d.anotaciones.filter((x) => x.plantilla !== 'calibracion') : d.anotaciones), { ...a, fin }],
+    }));
     // Si era una medida de carrera, se termina la plantilla y se vuelve al panel de carrera.
     if (a.plantilla) {
       setPlantillaActiva(null);
@@ -383,6 +394,84 @@ export default function App() {
     setCarrera((c) => ({ ...c, eventos: [...c.eventos, { id: Math.random().toString(36).slice(2), t, tipo, lado }] }));
     mostrarAviso(`${tipo === 'contacto' ? 'Contacto' : 'Despegue'} pie ${lado === 'izq' ? 'izquierdo' : 'derecho'}`);
   }, [setCarrera, mostrarAviso]);
+
+  // --- Barra (Fase 5) ---
+  const setBarra = useCallback((f) => cambiar((d) => ({ ...d, barra: f(d.barra) })), [cambiar]);
+  const [seguimiento, setSeguimiento] = useState(null); // { progreso } mientras se sigue la barra
+  const [perdidoEn, setPerdidoEn] = useState(null);
+  const continuarRef = useRef(false);
+  const cancelarSeguimiento = useRef(false);
+  const resultadoBarra = useMemo(() => (doc.tipo === 'fuerza' ? analizarBarra(doc) : null), [doc]);
+
+  const marcarBarra = (continuar) => {
+    continuarRef.current = continuar;
+    usarPlantilla({
+      id: 'barra', herramienta: 'barra',
+      nombre: continuar ? 'Continuar el seguimiento de la barra' : 'Seguir la barra',
+      ayuda: 'Toca el centro del extremo de la barra (el centro del disco). En el móvil, mantén el dedo para afinar con la lupa.',
+    });
+  };
+  const calibrarDisco = () => {
+    if (plantillaActiva?.id === 'calibracion') return setPlantillaActiva(null);
+    usarPlantilla({
+      id: 'calibracion', herramienta: 'linea', corto: `Disco ${doc.barra.refCm} cm`,
+      nombre: 'Medir el disco',
+      ayuda: 'Arrastra de un borde del disco al borde opuesto, pasando por el centro (su diámetro).',
+    });
+  };
+  // Se ha tocado la barra: seguirla desde este fotograma.
+  const alTocarBarra = async ([x, y]) => {
+    setPlantillaActiva(null);
+    setHerramienta('seleccionar');
+    const v = videoRef.current;
+    if (!v) return;
+    v.pause();
+    const t0 = v.currentTime;
+    const continuar = continuarRef.current;
+    cancelarSeguimiento.current = false;
+    setPerdidoEn(null);
+    setSeguimiento({ progreso: 0 });
+    try {
+      const r = await seguirBarra({
+        url, fps, t0, x, y, tFin: salida ?? v.duration,
+        alProgresar: (p) => setSeguimiento({ progreso: p }),
+        cancelado: () => cancelarSeguimiento.current,
+      });
+      if (r.puntos.length < 3) {
+        mostrarAviso('No se ha podido seguir la barra desde aquí. Prueba a tocar justo en el centro del disco.');
+      } else {
+        cambiar((d) => {
+          const previa = trayectoriaDe(d.anotaciones);
+          let puntos = r.puntos, tiempos = r.tiempos;
+          if (continuar && previa) {
+            // Se conserva lo anterior hasta este momento y se añade lo nuevo.
+            const n = previa.tiempos.findIndex((tt) => tt >= t0 - 0.001);
+            const corte = n < 0 ? previa.tiempos.length : n;
+            puntos = [...previa.puntos.slice(0, corte), ...r.puntos];
+            tiempos = [...previa.tiempos.slice(0, corte), ...r.tiempos];
+          }
+          const nueva = {
+            id: previa?.id || uid(), tipo: 'trayectoria', puntos, tiempos,
+            color: '#ffcc00', grosor: 3, inicio: 0, fin: null, oculta: previa?.oculta || false,
+          };
+          return { ...d, anotaciones: [...d.anotaciones.filter((a) => a.tipo !== 'trayectoria'), nueva] };
+        });
+        setPerdidoEn(r.perdidoEn);
+        mostrarAviso(r.perdidoEn != null ? 'Se ha perdido la barra: mira el panel «Barra».' : 'Seguimiento terminado.');
+      }
+    } catch (e) {
+      if (e?.name !== 'AbortError') mostrarAviso('No se ha podido seguir la barra. ' + (e?.message || ''));
+    }
+    setSeguimiento(null);
+  };
+  const alternarTrayectoria = () => cambiar((d) => ({
+    ...d, anotaciones: d.anotaciones.map((a) => (a.tipo === 'trayectoria' ? { ...a, oculta: !a.oculta } : a)),
+  }));
+  const borrarTrayectoria = () => {
+    cambiar((d) => ({ ...d, anotaciones: d.anotaciones.filter((a) => a.tipo !== 'trayectoria') }));
+    setPerdidoEn(null);
+    mostrarAviso('Seguimiento borrado. Puedes deshacerlo con ↶');
+  };
 
   const borrarAnotacion = useCallback((id) => {
     cambiar((d) => ({ ...d, anotaciones: d.anotaciones.filter((a) => a.id !== id) }));
@@ -567,6 +656,7 @@ export default function App() {
                 plantilla={plantillaActiva}
                 propsNuevas={propsPlantilla}
                 onCancelarPlantilla={() => setPlantillaActiva(null)}
+                onPunto={alTocarBarra}
                 color={color}
                 grosor={grosor}
                 anotaciones={doc.anotaciones}
@@ -629,6 +719,11 @@ export default function App() {
               <button className={pestaña === 'notas' ? 'activo' : ''} onClick={() => setPestaña('notas')}>
                 Notas ({doc.notas.length})
               </button>
+              {!esCarrera && (
+                <button className={pestaña === 'barra' ? 'activo' : ''} onClick={() => setPestaña('barra')}>
+                  Barra{resultadoBarra?.incluidas ? ` · ${resultadoBarra.incluidas}` : ''}
+                </button>
+              )}
               <button className={pestaña === 'dibujos' ? 'activo' : ''} onClick={() => setPestaña('dibujos')}>
                 Dibujos ({doc.anotaciones.length})
               </button>
@@ -640,7 +735,16 @@ export default function App() {
                 onUsarPlantilla={usarPlantilla} onIr={ir}
                 onSeleccionar={setSeleccion}
               />
-            ) : pestaña === 'notas' ? (
+            ) : pestaña === 'barra' && !esCarrera ? (
+              <BarraPanel
+                barra={doc.barra} setBarra={setBarra} anotaciones={doc.anotaciones} resultado={resultadoBarra}
+                seguimiento={seguimiento} perdidoEn={perdidoEn} plantillaActiva={plantillaActiva}
+                onMarcar={marcarBarra} onCancelarMarcado={() => setPlantillaActiva(null)}
+                onCancelarSeguimiento={() => { cancelarSeguimiento.current = true; }}
+                onCalibrar={calibrarDisco} onIr={ir}
+                onAlternarTrayectoria={alternarTrayectoria} onBorrarTrayectoria={borrarTrayectoria}
+              />
+            ) : pestaña === 'notas' || (pestaña === 'barra' && esCarrera) ? (
               <NotesPanel
                 key={doc.tipo}
                 notas={doc.notas} tiempo={tiempo}

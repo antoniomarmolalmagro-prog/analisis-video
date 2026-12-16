@@ -56,7 +56,10 @@ export function pintarFotograma(ctx, video, anotaciones, t, W, H) {
   ctx.drawImage(video, 0, 0, W, H);
   ctx.setTransform(W / vw, 0, 0, H / vh, 0, 0);
   const k = factorEscala(vw, vh);
-  for (const a of anotaciones) if (esVisible(a, t)) dibujarAnotacion(ctx, a, k, false, { w: vw, h: vh });
+  for (const a of anotaciones) {
+    if (a.plantilla === 'calibracion') continue; // la línea de calibración es solo para medir
+    if (esVisible(a, t)) dibujarAnotacion(ctx, a, k, false, { w: vw, h: vh, t });
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
@@ -133,7 +136,8 @@ function pintarMarcaPausa(ctx, t, W, H) {
 export function puntosDePausa(doc, ini, fin) {
   const marcas = [
     ...doc.notas.map((n) => ({ t: n.tiempo, nota: n })),
-    ...doc.anotaciones.map((a) => ({ t: a.inicio, nota: null })),
+    // La trayectoria de la barra y la calibración no provocan pausas.
+    ...doc.anotaciones.filter((a) => a.tipo !== 'trayectoria' && a.plantilla !== 'calibracion').map((a) => ({ t: a.inicio, nota: null })),
   ].filter((m) => m.t >= ini - 0.02 && m.t <= fin + 0.02).sort((a, b) => a.t - b.t);
   const pausas = [];
   for (const m of marcas) {

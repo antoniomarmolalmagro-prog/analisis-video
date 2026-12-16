@@ -73,7 +73,9 @@ export function useRevision({ videoRef, datosRef }) {
       ctx.drawImage(video, 0, 0, vw, vh);
       const k = factorEscala(vw, vh);
       const t = video.currentTime;
-      for (const a of datosRef.current.anotaciones) if (esVisible(a, t)) dibujarAnotacion(ctx, a, k, false, { w: vw, h: vh });
+      for (const a of datosRef.current.anotaciones) {
+        if (a.plantilla !== 'calibracion' && esVisible(a, t)) dibujarAnotacion(ctx, a, k, false, { w: vw, h: vh, t });
+      }
       ctx.restore();
       // Si está en pausa justo sobre una nota, se muestra su texto.
       if (video.paused) {

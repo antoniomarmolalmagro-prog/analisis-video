@@ -34,6 +34,36 @@ export function dibujarAnotacion(ctx, a, k, seleccionada = false, dims = { w: 0,
   ctx.shadowBlur = 3 * k;
 
   switch (a.tipo) {
+    case 'trayectoria': {
+      // Trayectoria de la barra: completa en tenue, y lo ya recorrido (hasta el instante t) en firme.
+      if (a.oculta) break;
+      const ts = a.tiempos || [];
+      const t = dims.t ?? Infinity;
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.moveTo(p[0][0], p[0][1]);
+      for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      let ult = -1;
+      for (let i = 0; i < ts.length && ts[i] <= t + 0.001; i++) ult = i;
+      if (ult > 0) {
+        ctx.beginPath();
+        ctx.moveTo(p[0][0], p[0][1]);
+        for (let i = 1; i <= ult; i++) ctx.lineTo(p[i][0], p[i][1]);
+        ctx.stroke();
+      }
+      if (ult >= 0 && ult < ts.length - 1 || (ult === ts.length - 1 && t - ts[ult] < 0.1)) {
+        ctx.beginPath();
+        ctx.arc(p[ult][0], p[ult][1], grosor * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = grosor * 0.6;
+        ctx.stroke();
+      }
+      break;
+    }
     case 'libre': {
       ctx.beginPath();
       ctx.moveTo(p[0][0], p[0][1]);
@@ -361,6 +391,7 @@ export function tocaAnotacion(ctx, a, k, x, y, tolerancia) {
   const p = a.puntos;
   const tol = tolerancia + (a.grosor * k) / 2;
   switch (a.tipo) {
+    case 'trayectoria':
     case 'libre':
       if (p.length === 1) return Math.hypot(x - p[0][0], y - p[0][1]) <= tol;
       for (let i = 1; i < p.length; i++) {
@@ -421,4 +452,5 @@ export const NOMBRES_TIPO = {
   vertical: 'Línea vertical',
   horizontal: 'Línea horizontal',
   overstride: 'Overstriding',
+  trayectoria: 'Trayectoria de la barra',
 };

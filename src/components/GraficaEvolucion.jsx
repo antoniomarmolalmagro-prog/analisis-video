@@ -37,6 +37,14 @@ export default function GraficaEvolucion({ titulo, unidad, puntos, decimales = 0
   const tMin = Math.min(...t), tMax = Math.max(...t);
   const vals = datos.map((p) => p.valor);
   let vMin = Math.min(...vals), vMax = Math.max(...vals);
+  // Con valores casi iguales, un rango mínimo evita exagerar diferencias diminutas
+  // (y que las marcas del eje salgan todas con el mismo número).
+  const rangoMin = Math.max(4 * 10 ** -decimales, Math.abs(vMax + vMin) * 0.05);
+  if (vMax - vMin < rangoMin) {
+    const centro = (vMax + vMin) / 2;
+    vMin = centro - rangoMin / 2;
+    vMax = centro + rangoMin / 2;
+  }
   const holgura = (vMax - vMin || Math.abs(vMax) || 1) * 0.15;
   vMin -= holgura; vMax += holgura;
   const anchoPlot = Math.max(50, ancho - MARGEN.izquierda - MARGEN.derecha);
