@@ -11,7 +11,7 @@ App web personal para analizar vídeos de series de fuerza: reproductor preciso,
 - [x] Fase 5: seguimiento de la barra, repeticiones, velocidad media y pérdida de velocidad (1.ª vs última)
 - [x] Extra: recortar el vídeo (tramo entre entrada y salida; los dibujos y notas se mueven; el original se conserva)
 - [ ] Fase 6: publicación + PWA
-- [ ] Fase 7 (opcional): esqueleto automático con IA (MediaPipe)
+- [x] Fase 7: esqueleto automático con IA (MediaPipe Pose, ejecutado en el navegador; modelo y motor servidos por la propia app)
 
 ## Decisiones
 - Pérdida de velocidad = (velocidad rep 1 − velocidad última rep) / velocidad rep 1.
@@ -37,4 +37,5 @@ npm run build    # genera la carpeta dist/ para publicar
       video_recortado.mp4        ← si se ha recortado (pasa a ser el vídeo del análisis)
       analisis.json              ← dibujos, notas, datos de carrera y resumen
       audios/<id>.webm           ← notas de voz
+      esqueleto.json             ← esqueleto detectado con IA (si se ha hecho)
 ```

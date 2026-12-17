@@ -1,8 +1,9 @@
 // Base de datos interna del navegador (IndexedDB), compartida por toda la app.
-// Almacenes: 'audios' (notas de voz) y 'ajustes' (por ejemplo, la carpeta elegida).
+// Almacenes: 'audios' (notas de voz), 'ajustes' (por ejemplo, la carpeta elegida)
+// y 'esqueletos' (Fase 7: puntos del esqueleto detectado, por vídeo).
 
 const BD = 'analisis-video';
-const VERSION = 2;
+const VERSION = 3;
 
 let promesa = null;
 export function abrirBD() {
@@ -13,6 +14,7 @@ export function abrirBD() {
         const bd = pet.result;
         if (!bd.objectStoreNames.contains('audios')) bd.createObjectStore('audios');
         if (!bd.objectStoreNames.contains('ajustes')) bd.createObjectStore('ajustes');
+        if (!bd.objectStoreNames.contains('esqueletos')) bd.createObjectStore('esqueletos');
       };
       pet.onsuccess = () => resolver(pet.result);
       pet.onerror = () => { promesa = null; rechazar(pet.error); };

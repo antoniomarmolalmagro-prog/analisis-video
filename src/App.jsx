@@ -14,6 +14,13 @@ import { abrirAnalisis, guardarAnalisisCarpeta, cambiarVideoAnalisis } from './l
 import Recortar from './components/Recortar.jsx';
 import { recortarDoc } from './lib/recortar.js';
 import { descargar } from './lib/exportar.js';
+import EsqueletoPanel from './components/EsqueletoPanel.jsx';
+import {
+  detectarEsqueleto, anotacionEsqueleto, ladoMasVisible, muestrasConPersona, puntosDe, muestraEn,
+  valorMedida, anotacionDeMedida, medidaPorId, ladoApoyado, esqueletoAJSON, esqueletoDeJSON, recortarEsqueleto,
+} from './lib/esqueleto.js';
+import { leerEsqueletoCarpeta, guardarEsqueletoCarpeta } from './lib/carpeta.js';
+import { leer as leerBD, escribir as escribirBD, borrar as borrarBD } from './lib/idb.js';
 import Exportar, { guardarODescargar, nombreBase } from './components/Exportar.jsx';
 import { useRevision } from './hooks/useRevision.js';
 import BarraPanel from './components/BarraPanel.jsx';
@@ -70,6 +77,20 @@ export default function App() {
   // ---------- Documento (dibujos + notas) con deshacer/rehacer ----------
   const { doc, cambiar, deshacer, rehacer, reiniciar, puedeDeshacer, puedeRehacer } = useHistorial(DOC_VACIO);
 
+  // ---------- Esqueleto automático (Fase 7) ----------
+  // Se guarda aparte del documento (ocupa bastante): en el navegador y, si hay carpeta, en esqueleto.json.
+  const [esqueleto, setEsqueleto] = useState(null);
+  const [verEsqueleto, setVerEsqueleto] = useState(true);
+  const [ladoEsqueleto, setLadoEsqueleto] = useState('auto'); // 'auto' | 'izq' | 'dcha'
+  const ladoAuto = useMemo(() => (esqueleto ? ladoMasVisible(esqueleto) : 'izq'), [esqueleto]);
+  const ladoEf = ladoEsqueleto === 'auto' ? ladoAuto : ladoEsqueleto;
+  // Lo que se pinta: los dibujos y, delante, el esqueleto (que no forma parte del análisis guardado).
+  const anotacionesVista = useMemo(
+    () => (esqueleto && verEsqueleto ? [anotacionEsqueleto(esqueleto, ladoEf), ...doc.anotaciones] : doc.anotaciones),
+    [esqueleto, verEsqueleto, ladoEf, doc.anotaciones],
+  );
+  const docVista = useMemo(() => ({ ...doc, anotaciones: anotacionesVista }), [doc, anotacionesVista]);
+
   // ---------- Interfaz ----------
   const [pestaña, setPestaña] = useState('notas');
   const [etiquetas, setEtiquetasEstado] = useState(() => cargarEtiquetas('fuerza'));
@@ -99,7 +120,7 @@ export default function App() {
 
   // Grabar revisión: necesita siempre los dibujos y notas actuales.
   const datosRevision = useRef(null);
-  datosRevision.current = { anotaciones: doc.anotaciones, notas: doc.notas };
+  datosRevision.current = { anotaciones: anotacionesVista, notas: doc.notas };
   const revision = useRevision({ videoRef, datosRef: datosRevision });
   const grabando = revision.estado === 'grabando';
   useEffect(() => { if (revision.error) { mostrarAviso(revision.error); revision.setError(null); } }, [revision.error, mostrarAviso]);
@@ -211,16 +232,19 @@ export default function App() {
     const base = (archivo?.name || 'video').replace(/\.[^.]+$/, '').replace(/_recortado(_\d+)?$/, '');
     const nombre = `${base}_recortado.mp4`;
     const fpsElegidos = fpsManual; // si se eligieron a mano, se mantienen
+    const esqRecortado = esqueleto ? recortarEsqueleto(esqueleto, desde, hasta) : null;
     let texto;
     if (analisisCarpeta) {
       await colaGuardado.current; // que termine cualquier guardado pendiente
       const datos = await cambiarVideoAnalisis(analisisCarpeta, nombre, blob, nuevoDoc);
+      await guardarEsqueletoCarpeta(analisisCarpeta, esqRecortado ? esqueletoAJSON(esqRecortado) : null).catch(() => {});
       const nuevo = await (await analisisCarpeta.dir.getFileHandle(datos.video)).getFile();
       abrirArchivo(nuevo, { datos, analisis: { ...analisisCarpeta, ...datos } });
       texto = `Vídeo recortado. El original sigue en la carpeta del análisis («${datos.videoOriginal}»).`;
     } else {
       const nuevo = new File([blob], nombre, { type: 'video/mp4', lastModified: Date.now() });
       guardarAnalisis(claveVideo(nuevo), { doc: nuevoDoc, entrada: null, salida: null });
+      if (esqRecortado) await escribirBD('esqueletos', claveVideo(nuevo), esqRecortado).catch(() => {});
       abrirArchivo(nuevo);
       descargar(blob, nombre);
       texto = `Vídeo recortado y descargado como «${nombre}».`;
@@ -229,6 +253,112 @@ export default function App() {
     setPerdidoEn(null);
     setVerRecortar(false);
     mostrarAviso([texto, ...avisos].join(' '));
+  };
+
+  // =====================================================================
+  // Esqueleto automático (Fase 7)
+  // =====================================================================
+  const [detectando, setDetectando] = useState(null); // { progreso, fase } mientras trabaja la IA
+  const cancelarDeteccion = useRef(false);
+  const claveActual = useRef(null);
+  claveActual.current = archivo ? claveVideo(archivo) : null;
+
+  // Al abrir un vídeo, recuperar su esqueleto si ya se detectó antes.
+  useEffect(() => {
+    setEsqueleto(null);
+    setLadoEsqueleto('auto');
+    if (!archivo) return;
+    let vigente = true;
+    (async () => {
+      let esq = null;
+      if (analisisCarpeta) esq = esqueletoDeJSON(await leerEsqueletoCarpeta(analisisCarpeta));
+      if (!esq) esq = await leerBD('esqueletos', claveVideo(archivo)).catch(() => null);
+      if (vigente && esq) setEsqueleto(esq);
+    })();
+    return () => { vigente = false; };
+  }, [archivo, analisisCarpeta]);
+
+  const guardarEsqueleto = async (esq, clave, analisis) => {
+    try {
+      if (esq) await escribirBD('esqueletos', clave, esq);
+      else await borrarBD('esqueletos', clave);
+      if (analisis) await guardarEsqueletoCarpeta(analisis, esq ? esqueletoAJSON(esq) : null);
+    } catch {
+      mostrarAviso('No se ha podido guardar el esqueleto (se mantiene mientras el vídeo esté abierto).');
+    }
+  };
+
+  const detectar = async (soloBucle) => {
+    videoRef.current?.pause();
+    const clave = claveVideo(archivo), analisis = analisisCarpeta;
+    cancelarDeteccion.current = false;
+    setDetectando({ progreso: 0, fase: 'cargando' });
+    try {
+      const esq = await detectarEsqueleto({
+        url, fps, ini: soloBucle ? entrada : null, fin: soloBucle ? salida : null,
+        alProgresar: (p, fase) => setDetectando({ progreso: p, fase }),
+        cancelado: () => cancelarDeteccion.current || claveActual.current !== clave,
+      });
+      if (!muestrasConPersona(esq)) {
+        mostrarAviso('No se ha encontrado a ninguna persona en el vídeo.');
+      } else {
+        await guardarEsqueleto(esq, clave, analisis);
+        if (claveActual.current === clave) {
+          setEsqueleto(esq);
+          setLadoEsqueleto('auto');
+          setVerEsqueleto(true);
+          mostrarAviso('Esqueleto detectado.');
+        }
+      }
+    } catch (e) {
+      if (e?.name !== 'AbortError') mostrarAviso('No se ha podido detectar el esqueleto. ' + (e?.message || ''));
+    }
+    setDetectando(null);
+  };
+
+  const borrarEsqueleto = () => {
+    if (!window.confirm('¿Borrar el esqueleto detectado? Las medidas que hayas fijado se conservan.')) return;
+    setEsqueleto(null);
+    guardarEsqueleto(null, claveVideo(archivo), analisisCarpeta);
+  };
+
+  // «Fijar»: convierte la medida del momento actual en un dibujo normal.
+  const fijarMedida = (m, lado) => {
+    const t = videoRef.current?.currentTime ?? 0;
+    const pts = puntosDe(esqueleto, muestraEn(esqueleto, t));
+    if (!pts) { mostrarAviso('En este momento no hay esqueleto.'); return; }
+    const a = anotacionDeMedida(m, pts, lado, {
+      id: uid(), inicio: t, fin: duracionDefecto == null ? null : t + duracionDefecto, color, grosor, esCarrera: doc.tipo === 'carrera',
+    });
+    cambiar((d) => ({ ...d, anotaciones: [...d.anotaciones, a] }));
+    mostrarAviso(`${m.nombre} fijada en ${a.inicio.toFixed(2).replace('.', ',')} s. Puedes ajustar sus puntos con «Mover».`);
+  };
+
+  // Carrera: medir overstriding, tibia y rodilla en cada contacto marcado.
+  const medirContactos = () => {
+    const contactos = doc.carrera.eventos.filter((e) => e.tipo === 'contacto');
+    const medidas = ['overstride', 'tibia', 'rodillaContacto'].map(medidaPorId);
+    const nuevas = [];
+    let sinDatos = 0, repetidas = 0;
+    for (const e of contactos) {
+      const pts = puntosDe(esqueleto, muestraEn(esqueleto, e.t));
+      // Se mide la pierna apoyada (la más baja), y se anota con el pie que marcaste en el contacto.
+      const pierna = pts ? ladoApoyado(pts) : e.lado;
+      for (const m of medidas) {
+        const r = valorMedida(m, pts, pierna);
+        if (!r || r.dudoso) { sinDatos++; continue; }
+        const ya = doc.anotaciones.some((a) => a.plantilla === m.plantilla && a.lado === e.lado && Math.abs(a.inicio - e.t) < 0.02);
+        if (ya) { repetidas++; continue; }
+        nuevas.push(anotacionDeMedida(m, pts, pierna, {
+          id: uid(), inicio: e.t, fin: duracionDefecto == null ? null : e.t + duracionDefecto, color, grosor, esCarrera: true, ladoEtiqueta: e.lado,
+        }));
+      }
+    }
+    if (nuevas.length) cambiar((d) => ({ ...d, anotaciones: [...d.anotaciones, ...nuevas] }));
+    const partes = [`${nuevas.length} medidas nuevas`];
+    if (sinDatos) partes.push(`${sinDatos} sin esqueleto fiable en ese momento`);
+    if (repetidas) partes.push(`${repetidas} ya estaban medidas`);
+    mostrarAviso(partes.join(' · ') + (nuevas.length ? '. Las ves en «Carrera» y en «Dibujos».' : ''));
   };
 
   // Cerrar el vídeo y volver a la ficha del cliente (o al inicio), guardando antes lo pendiente.
@@ -689,7 +819,7 @@ export default function App() {
                 onPunto={alTocarBarra}
                 color={color}
                 grosor={grosor}
-                anotaciones={doc.anotaciones}
+                anotaciones={anotacionesVista}
                 seleccion={seleccion}
                 cuadricula={cuadricula}
                 zoom={zoom}
@@ -758,8 +888,20 @@ export default function App() {
               <button className={pestaña === 'dibujos' ? 'activo' : ''} onClick={() => setPestaña('dibujos')}>
                 Dibujos ({doc.anotaciones.length})
               </button>
+              <button className={pestaña === 'esqueleto' ? 'activo' : ''} onClick={() => setPestaña('esqueleto')}>
+                Esqueleto{esqueleto ? ' ✓' : ''}
+              </button>
             </div>
-            {pestaña === 'carrera' && esCarrera ? (
+            {pestaña === 'esqueleto' ? (
+              <EsqueletoPanel
+                esqueleto={esqueleto} detectando={detectando} vista={esCarrera ? doc.carrera.vista : 'fuerza'}
+                tiempo={tiempo} entrada={entrada} salida={salida}
+                ver={verEsqueleto} setVer={setVerEsqueleto} lado={ladoEsqueleto} setLado={setLadoEsqueleto} ladoAuto={ladoAuto}
+                numContactos={doc.carrera.eventos.filter((e) => e.tipo === 'contacto').length}
+                onDetectar={detectar} onCancelar={() => { cancelarDeteccion.current = true; }}
+                onBorrar={borrarEsqueleto} onIr={ir} onFijar={fijarMedida} onMedirContactos={medirContactos}
+              />
+            ) : pestaña === 'carrera' && esCarrera ? (
               <CarreraPanel
                 carrera={doc.carrera} setCarrera={setCarrera} anotaciones={doc.anotaciones}
                 tiempo={tiempo} fps={fps} plantillaActiva={plantillaActiva}
@@ -815,7 +957,7 @@ export default function App() {
       )}
       {verExportar && url && (
         <Exportar
-          url={url} doc={doc} fps={fps} entrada={entrada} salida={salida}
+          url={url} doc={docVista} fps={fps} entrada={entrada} salida={salida}
           archivo={archivo} analisis={analisisCarpeta} cliente={cliente}
           onCerrar={() => setVerExportar(false)} onGrabarRevision={empezarRevision}
         />

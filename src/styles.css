@@ -463,3 +463,21 @@ a.btn-sec { text-decoration: none; display: inline-block; }
 .lista-recorte { margin: 0; padding-left: 20px; line-height: 1.55; }
 .aviso-recorte { color: var(--texto); font-weight: 600; }
 .modal.recortar .btn-primario { align-self: flex-start; }
+
+/* =====================================================================
+   Fase 7: esqueleto
+   ===================================================================== */
+.panel-esqueleto .bloque { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.panel-esqueleto .fila { flex-wrap: wrap; }
+.lista-consejos { margin: 0; padding-left: 18px; line-height: 1.5; }
+.tabla-angulos { width: 100%; }
+.tabla-angulos tr { cursor: pointer; }
+.tabla-angulos tr.activa td { background: var(--acento-suave); }
+.tabla-angulos td.valor { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tabla-angulos td.valor.dudoso { color: var(--tenue); font-weight: 400; }
+.tabla-angulos td:last-child { text-align: right; width: 1%; }
+.tabla-angulos .enlace { text-decoration: none; color: inherit; }
+.btn-mini { padding: 3px 10px; font-size: 12.5px; }
+.grafica-medida { width: 100%; height: auto; max-height: 190px; cursor: crosshair; }
+.g-punto { fill: #257de0; stroke: var(--superficie); stroke-width: 2; }
+.g-ahora { stroke: var(--texto); stroke-width: 1.2; stroke-dasharray: 3 3; }

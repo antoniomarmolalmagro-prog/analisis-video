@@ -68,7 +68,7 @@ export default function Recortar({ url, fps, duracion, entrada, salida, doc, enC
             </p>
             <ul className="ayuda lista-recorte">
               <li>Se crea un vídeo nuevo, <strong>sin dibujos</strong>, solo con ese tramo. Conserva la cámara lenta y el sonido.</li>
-              <li>Tus dibujos, notas{doc.tipo === 'carrera' ? ', contactos' : ''} y la trayectoria de la barra se mueven para seguir en su sitio.</li>
+              <li>Tus dibujos, notas{doc.tipo === 'carrera' ? ', contactos' : ''} la trayectoria de la barra y el esqueleto se mueven para seguir en su sitio.</li>
               {listaQuitados.length > 0 && (
                 <li className="aviso-recorte">Se quitará lo que queda fuera del tramo: {listaQuitados.join(', ')}.</li>
               )}

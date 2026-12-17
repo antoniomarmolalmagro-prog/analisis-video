@@ -21,7 +21,7 @@ export function fotogramasDelTramo(ini, fin, fps, duracion) {
  * Como buscar(), pero además espera a que el navegador tenga de verdad el fotograma nuevo
  * (a veces avisa de que ha llegado un instante antes y se copiaría el fotograma anterior).
  */
-async function buscarExacto(video, t) {
+export async function buscarExacto(video, t) {
   if (!('requestVideoFrameCallback' in video)) return buscar(video, t);
   let id;
   const presentado = new Promise((ok) => { id = video.requestVideoFrameCallback((_, meta) => ok(meta)); });

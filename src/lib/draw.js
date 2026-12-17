@@ -34,6 +34,11 @@ export function dibujarAnotacion(ctx, a, k, seleccionada = false, dims = { w: 0,
   ctx.shadowBlur = 3 * k;
 
   switch (a.tipo) {
+    case 'esqueleto':
+      // Esqueleto automático (Fase 7): lo dibuja su propia función, en el instante t.
+      ctx.restore();
+      a.dibujar?.(ctx, dims.t ?? 0, k);
+      return;
     case 'trayectoria': {
       // Trayectoria de la barra: completa en tenue, y lo ya recorrido (hasta el instante t) en firme.
       if (a.oculta) break;
@@ -453,4 +458,5 @@ export const NOMBRES_TIPO = {
   horizontal: 'Línea horizontal',
   overstride: 'Overstriding',
   trayectoria: 'Trayectoria de la barra',
+  esqueleto: 'Esqueleto',
 };

@@ -8,6 +8,7 @@
 //         analisis.json                   ← dibujos, notas, medidas, datos de carrera y resumen
 //         <vídeo original>                ← copia del vídeo
 //         audios/<id>.webm|.m4a           ← notas de voz
+//         esqueleto.json                  ← esqueleto detectado con IA (Fase 7), si se ha hecho
 //
 // La carpeta elegida se recuerda en el navegador (IndexedDB). Si el navegador vuelve a pedir
 // permiso, basta un clic en «Dar permiso».
@@ -334,4 +335,26 @@ export async function cambiarVideoAnalisis(analisis, nombre, blob, doc) {
   };
   await escribirJSON(analisis.dir, 'analisis.json', datos);
   return datos;
+}
+
+// ---------------------------------------------------------------------------
+// Esqueleto (Fase 7): se guarda aparte, en esqueleto.json, porque ocupa más que el resto del análisis.
+// ---------------------------------------------------------------------------
+
+/** Lee esqueleto.json del análisis (texto) o null si no hay. */
+export async function leerEsqueletoCarpeta(analisis) {
+  try {
+    return await (await (await analisis.dir.getFileHandle('esqueleto.json')).getFile()).text();
+  } catch {
+    return null;
+  }
+}
+
+/** Guarda (texto JSON) o borra (null) el esqueleto del análisis. */
+export async function guardarEsqueletoCarpeta(analisis, texto) {
+  if (texto == null) {
+    try { await analisis.dir.removeEntry('esqueleto.json'); } catch { /* no estaba */ }
+    return;
+  }
+  await escribirArchivo(analisis.dir, 'esqueleto.json', texto);
 }

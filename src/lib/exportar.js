@@ -137,7 +137,7 @@ export function puntosDePausa(doc, ini, fin) {
   const marcas = [
     ...doc.notas.map((n) => ({ t: n.tiempo, nota: n })),
     // La trayectoria de la barra y la calibración no provocan pausas.
-    ...doc.anotaciones.filter((a) => a.tipo !== 'trayectoria' && a.plantilla !== 'calibracion').map((a) => ({ t: a.inicio, nota: null })),
+    ...doc.anotaciones.filter((a) => a.tipo !== 'trayectoria' && a.tipo !== 'esqueleto' && a.plantilla !== 'calibracion').map((a) => ({ t: a.inicio, nota: null })),
   ].filter((m) => m.t >= ini - 0.02 && m.t <= fin + 0.02).sort((a, b) => a.t - b.t);
   const pausas = [];
   for (const m of marcas) {
