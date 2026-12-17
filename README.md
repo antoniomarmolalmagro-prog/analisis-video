@@ -9,6 +9,7 @@ App web personal para analizar vídeos de series de fuerza: reproductor preciso,
 - [x] Fase 3: carpeta local (Chrome/Edge de ordenador), fichas de clientes, historial, evolución y seguimiento de correcciones
 - [x] Fase 4: exportar vídeo anotado (MP4 con pausas y notas de voz), informe PDF y grabar revisión con voz
 - [x] Fase 5: seguimiento de la barra, repeticiones, velocidad media y pérdida de velocidad (1.ª vs última)
+- [x] Extra: recortar el vídeo (tramo entre entrada y salida; los dibujos y notas se mueven; el original se conserva)
 - [ ] Fase 6: publicación + PWA
 - [ ] Fase 7 (opcional): esqueleto automático con IA (MediaPipe)
 
@@ -33,6 +34,7 @@ npm run build    # genera la carpeta dist/ para publicar
     cliente.json                 ← ficha: nombre, notas, disciplinas
     2026-11-01_sentadilla/
       video.mp4                  ← copia del vídeo original
+      video_recortado.mp4        ← si se ha recortado (pasa a ser el vídeo del análisis)
       analisis.json              ← dibujos, notas, datos de carrera y resumen
       audios/<id>.webm           ← notas de voz
 ```

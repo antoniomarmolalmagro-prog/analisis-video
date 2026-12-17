@@ -10,7 +10,10 @@ import Comparar from './components/Comparar.jsx';
 import CarreraPanel from './components/CarreraPanel.jsx';
 import Inicio from './components/Inicio.jsx';
 import FichaCliente from './components/FichaCliente.jsx';
-import { abrirAnalisis, guardarAnalisisCarpeta } from './lib/carpeta.js';
+import { abrirAnalisis, guardarAnalisisCarpeta, cambiarVideoAnalisis } from './lib/carpeta.js';
+import Recortar from './components/Recortar.jsx';
+import { recortarDoc } from './lib/recortar.js';
+import { descargar } from './lib/exportar.js';
 import Exportar, { guardarODescargar, nombreBase } from './components/Exportar.jsx';
 import { useRevision } from './hooks/useRevision.js';
 import BarraPanel from './components/BarraPanel.jsx';
@@ -82,6 +85,7 @@ export default function App() {
   const [estadoGuardado, setEstadoGuardado] = useState(null); // 'guardando' | 'guardado' | 'error'
   // ---------- Exportar y grabar revisión (Fase 4) ----------
   const [verExportar, setVerExportar] = useState(false);
+  const [verRecortar, setVerRecortar] = useState(false);
   const textareaNotaRef = useRef(null);
   const inputArchivoRef = useRef(null);
 
@@ -200,6 +204,32 @@ export default function App() {
     const t = setTimeout(() => guardarEnCarpeta(analisisCarpeta, { doc, entrada, salida }), 1000);
     return () => clearTimeout(t);
   }, [analisisCarpeta, archivo, doc, entrada, salida, guardarEnCarpeta]);
+
+  // Recortar: pasar a trabajar con el vídeo recortado, con los dibujos y notas movidos a su sitio.
+  const aplicarRecorte = async ({ blob, desde, hasta, avisos }) => {
+    const { doc: nuevoDoc } = recortarDoc(doc, desde, hasta);
+    const base = (archivo?.name || 'video').replace(/\.[^.]+$/, '').replace(/_recortado(_\d+)?$/, '');
+    const nombre = `${base}_recortado.mp4`;
+    const fpsElegidos = fpsManual; // si se eligieron a mano, se mantienen
+    let texto;
+    if (analisisCarpeta) {
+      await colaGuardado.current; // que termine cualquier guardado pendiente
+      const datos = await cambiarVideoAnalisis(analisisCarpeta, nombre, blob, nuevoDoc);
+      const nuevo = await (await analisisCarpeta.dir.getFileHandle(datos.video)).getFile();
+      abrirArchivo(nuevo, { datos, analisis: { ...analisisCarpeta, ...datos } });
+      texto = `Vídeo recortado. El original sigue en la carpeta del análisis («${datos.videoOriginal}»).`;
+    } else {
+      const nuevo = new File([blob], nombre, { type: 'video/mp4', lastModified: Date.now() });
+      guardarAnalisis(claveVideo(nuevo), { doc: nuevoDoc, entrada: null, salida: null });
+      abrirArchivo(nuevo);
+      descargar(blob, nombre);
+      texto = `Vídeo recortado y descargado como «${nombre}».`;
+    }
+    setFpsManual(fpsElegidos);
+    setPerdidoEn(null);
+    setVerRecortar(false);
+    mostrarAviso([texto, ...avisos].join(' '));
+  };
 
   // Cerrar el vídeo y volver a la ficha del cliente (o al inicio), guardando antes lo pendiente.
   const cerrarVideo = async () => {
@@ -504,7 +534,7 @@ export default function App() {
         if (e.key === 'Escape') e.target.blur();
         return;
       }
-      if (!url || comparando || verExportar) return;
+      if (!url || comparando || verExportar || verRecortar) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const tecla = e.key.toLowerCase();
 
@@ -547,7 +577,7 @@ export default function App() {
     window.addEventListener('keydown', alPulsarTecla);
     return () => window.removeEventListener('keydown', alPulsarTecla);
   }, [url, playPausa, paso, saltar, ir, velocidadRelativa, marcarEntrada, marcarSalida, alternarBucle,
-    deshacer, rehacer, seleccion, borrarAnotacion, entrada, alternarCuadricula, comparando, esCarrera, marcarEvento, verExportar]);
+    deshacer, rehacer, seleccion, borrarAnotacion, entrada, alternarCuadricula, comparando, esCarrera, marcarEvento, verExportar, verRecortar]);
 
   // =====================================================================
   // Arrastrar y soltar un archivo sobre la ventana
@@ -688,6 +718,7 @@ export default function App() {
               onPlay={playPausa} onPaso={paso} onSaltar={saltar} onIr={ir} onVelocidad={cambiarVelocidad}
               onMarcarEntrada={marcarEntrada} onMarcarSalida={marcarSalida} onBucle={alternarBucle}
               onQuitarBucle={() => { setEntrada(null); setSalida(null); setBucle(false); }}
+              onRecortar={grabando || seguimiento ? null : () => { videoRef.current?.pause(); setVerRecortar(true); }}
             />
             {/* Móvil: botones de contacto junto a los controles, para no tener que bajar al panel. */}
             {esCarrera && (
@@ -775,6 +806,13 @@ export default function App() {
 
       {aviso && <div className="aviso" role="status">{aviso}</div>}
       {verAyuda && <Ayuda onCerrar={() => setVerAyuda(false)} />}
+      {verRecortar && url && (
+        <Recortar
+          url={url} fps={fps} duracion={duracion} entrada={entrada} salida={salida} doc={doc}
+          enCarpeta={!!analisisCarpeta}
+          onCerrar={() => setVerRecortar(false)} onRecortado={aplicarRecorte}
+        />
+      )}
       {verExportar && url && (
         <Exportar
           url={url} doc={doc} fps={fps} entrada={entrada} salida={salida}

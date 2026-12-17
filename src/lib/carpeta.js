@@ -316,3 +316,22 @@ export async function guardarArchivoAnalisis(analisis, nombre, blob, { unico = f
   await escribirArchivo(analisis.dir, final, blob);
   return final;
 }
+
+/**
+ * Recorte: guarda el vídeo recortado en la carpeta del análisis y pasa a usarlo.
+ * El vídeo original NO se borra: se queda en la carpeta y su nombre queda anotado en «videoOriginal».
+ * Devuelve los datos nuevos de analisis.json.
+ */
+export async function cambiarVideoAnalisis(analisis, nombre, blob, doc) {
+  const final = await guardarArchivoAnalisis(analisis, nombre, blob, { unico: true });
+  const previo = (await leerJSON(analisis.dir, 'analisis.json')) || {};
+  const datos = {
+    ...previo,
+    ...datosParaGuardar(doc, null, null),
+    video: final,
+    videoOriginal: previo.videoOriginal || previo.video,
+    actualizado: new Date().toISOString(),
+  };
+  await escribirJSON(analisis.dir, 'analisis.json', datos);
+  return datos;
+}

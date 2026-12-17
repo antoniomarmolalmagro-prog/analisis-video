@@ -9,6 +9,7 @@ const ATAJOS = [
   ['I / O', 'Marcar entrada / salida del bucle'],
   ['B', 'Activar / desactivar bucle'],
   ['Inicio', 'Ir a la entrada del bucle (o al principio)'],
+  ['✂ Recortar', 'Botón junto al bucle: conserva solo el tramo entre [ y ]'],
   ['N', 'Escribir una nota nueva (Ctrl + Intro la añade)'],
   ['V H P L F C R T E', 'Seleccionar, mover, lápiz, línea, flecha, círculo, rectángulo, texto, borrar'],
   ['A K Y J', 'Ángulo de 3 puntos, inclinación respecto a la vertical, línea vertical, línea horizontal'],

@@ -455,3 +455,11 @@ a.btn-sec { text-decoration: none; display: inline-block; }
 .tabla-reps .enlace { text-decoration: none; }
 .grafica-reps { width: 100%; height: auto; max-height: 160px; }
 .g-barra { fill: #257de0; }
+
+/* ---------- Recortar vídeo ---------- */
+.modal.recortar { max-width: 520px; display: flex; flex-direction: column; gap: 10px; }
+.modal.recortar h2 { margin: 0; }
+.modal.recortar .pasos { margin: 0; padding-left: 22px; line-height: 1.7; }
+.lista-recorte { margin: 0; padding-left: 20px; line-height: 1.55; }
+.aviso-recorte { color: var(--texto); font-weight: 600; }
+.modal.recortar .btn-primario { align-self: flex-start; }

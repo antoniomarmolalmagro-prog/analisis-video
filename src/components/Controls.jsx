@@ -11,7 +11,7 @@ export default function Controls({
   entrada, salida, bucle,
   notas, anotaciones, eventos = [],
   onPlay, onPaso, onSaltar, onIr, onVelocidad,
-  onMarcarEntrada, onMarcarSalida, onBucle, onQuitarBucle,
+  onMarcarEntrada, onMarcarSalida, onBucle, onQuitarBucle, onRecortar,
 }) {
   return (
     <div className="controles">
@@ -64,6 +64,11 @@ export default function Controls({
           </button>
           {(entrada != null || salida != null) && (
             <button className="btn-ctrl" onClick={onQuitarBucle} title="Quitar marcas del bucle">✕</button>
+          )}
+          {onRecortar && (
+            <button className="btn-ctrl" onClick={onRecortar} title="Recortar el vídeo: conservar solo el tramo entre [ y ]">
+              ✂ Recortar
+            </button>
           )}
         </div>
       </div>
