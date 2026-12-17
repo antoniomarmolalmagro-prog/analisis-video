@@ -988,7 +988,10 @@ function ErrorFormato({ tipo, archivo, onAbrir }) {
           Pide al cliente que en el iPhone active <em>Ajustes → Cámara → Formatos → «Más compatible»</em>
           para los próximos vídeos.
         </li>
-        <li>La conversión automática dentro de la app llegará en una fase posterior.</li>
+        <li>
+          <strong>Convertirlo con esta misma app en el iPhone:</strong> abre esta web en Safari del iPhone donde está el vídeo,
+          cárgalo y pulsa <em>Exportar → «Convertir a formato compatible»</em>. Guarda el resultado o envíalo al ordenador con AirDrop.
+        </li>
       </ol>
       <button className="btn-primario" onClick={onAbrir}>Abrir otro vídeo</button>
     </div>

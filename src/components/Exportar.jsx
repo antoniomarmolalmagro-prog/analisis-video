@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { exportarVideo, exportarDisponible, descargar, puntosDePausa } from '../lib/exportar.js';
 import { crearInforme } from '../lib/informe.js';
+import { convertirVideo } from '../lib/recortar.js';
 import { guardarArchivoAnalisis } from '../lib/carpeta.js';
 import { revisionDisponible } from '../hooks/useRevision.js';
 import { formatTime } from '../lib/time.js';
@@ -62,6 +63,40 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
     setTrabajo(null);
   };
 
+  // Convertir a formato compatible (MP4 H.264): el vídeo original entero, sin dibujos.
+  const convertir = async () => {
+    setError(null);
+    cancelar.current = false;
+    setTrabajo({ tipo: 'convertir', progreso: 0 });
+    try {
+      const { blob, avisos } = await convertirVideo({
+        url, fps,
+        alProgresar: (p) => setTrabajo({ tipo: 'convertir', progreso: p }),
+        cancelado: () => cancelar.current,
+      });
+      const nombre = `${(archivo?.name || 'video').replace(/\.[^.]+$/, '')}_compatible.mp4`;
+      setResultado((r) => ({ ...r, convertido: { url: URL.createObjectURL(blob), blob, nombre, avisos } }));
+    } catch (e) {
+      if (e?.name !== 'AbortError') setError('No se ha podido convertir el vídeo. ' + (e?.message || ''));
+    }
+    setTrabajo(null);
+  };
+  // En el iPhone, «Compartir» permite «Guardar vídeo» (en Fotos) o enviarlo por AirDrop.
+  const puedeCompartir = (r) => {
+    try {
+      return !!navigator.canShare?.({ files: [new File([r.blob], r.nombre, { type: 'video/mp4' })] });
+    } catch {
+      return false;
+    }
+  };
+  const compartir = async (r) => {
+    try {
+      await navigator.share({ files: [new File([r.blob], r.nombre, { type: 'video/mp4' })] });
+    } catch (e) {
+      if (e?.name !== 'AbortError') descargar(r.blob, r.nombre);
+    }
+  };
+
   const crearPdf = async () => {
     setError(null);
     setTrabajo({ tipo: 'pdf', progreso: 0 });
@@ -83,7 +118,7 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
   const barra = (tipo) => trabajo?.tipo === tipo && (
     <div className="progreso">
       <div style={{ width: `${Math.round(trabajo.progreso * 100)}%` }} />
-      <span>{tipo === 'video' ? 'Creando vídeo' : 'Creando PDF'}… {Math.round(trabajo.progreso * 100)} %</span>
+      <span>{tipo === 'video' ? 'Creando vídeo' : tipo === 'convertir' ? 'Convirtiendo' : 'Creando PDF'}… {Math.round(trabajo.progreso * 100)} %</span>
     </div>
   );
   const hecho = (r, etiqueta) => r && (
@@ -171,6 +206,46 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
           </p>
           {barra('pdf') || <button className="btn-primario" onClick={crearPdf} disabled={ocupado}>Crear PDF</button>}
           {hecho(resultado.pdf, 'PDF')}
+        </section>
+
+        {/* ---------- Convertir a formato compatible ---------- */}
+        <section className="bloque-export">
+          <h3>Convertir a formato compatible</h3>
+          <p className="ayuda">
+            Crea una copia del vídeo original <strong>en MP4 (H.264)</strong>, que se abre en cualquier ordenador, sin dibujos.
+            Mantiene la cámara lenta y el sonido. Úsalo en el iPhone con vídeos que en el ordenador no se abren
+            (formato HEVC, «Alta eficiencia»): luego guárdalo o envíalo al ordenador con AirDrop.
+          </p>
+          {!exportarDisponible ? (
+            <p className="error-texto">Este navegador no puede crear vídeos (en el iPhone hace falta iOS 16.4 o posterior).</p>
+          ) : (
+            <>
+              {barra('convertir') || (
+                <button className="btn-primario" onClick={convertir} disabled={ocupado}>Convertir</button>
+              )}
+              {trabajo?.tipo === 'convertir' && (
+                <>
+                  <p className="ayuda">Tarda más o menos lo que dura el vídeo (más en cámara lenta). No bloquees la pantalla.</p>
+                  <button className="btn-sec" onClick={() => { cancelar.current = true; }}>Cancelar</button>
+                </>
+              )}
+              {resultado.convertido && (
+                <div className="resultado-export">
+                  <p>✓ Vídeo convertido: «{resultado.convertido.nombre}».</p>
+                  {resultado.convertido.avisos?.map((a) => <p key={a} className="ayuda">{a}</p>)}
+                  <div className="fila" style={{ justifyContent: 'flex-start' }}>
+                    {puedeCompartir(resultado.convertido) && (
+                      <button className="btn-primario" onClick={() => compartir(resultado.convertido)}>Guardar o enviar…</button>
+                    )}
+                    <button className="btn-sec" onClick={() => descargar(resultado.convertido.blob, resultado.convertido.nombre)}>Descargar</button>
+                  </div>
+                  {puedeCompartir(resultado.convertido) && (
+                    <p className="ayuda">«Guardar o enviar» abre el menú de compartir: elige «Guardar vídeo» para tenerlo en Fotos, o AirDrop.</p>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </section>
 
         {/* ---------- Revisión con voz ---------- */}

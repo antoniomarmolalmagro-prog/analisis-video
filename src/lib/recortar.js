@@ -51,9 +51,15 @@ async function elegirCodec(W, H, fps) {
 }
 
 /** Lee el sonido del vídeo original (mono, 48 kHz). Devuelve null si no tiene o no se puede leer. */
+// Por encima de este tamaño no se lee el sonido: el vídeo entero tendría que caber en la memoria
+// (en el iPhone podría cerrarse la página). El vídeo nuevo saldría sin sonido.
+const MAX_BYTES_SONIDO = 250 * 1024 * 1024;
+
 async function leerSonido(url) {
   try {
-    const datos = await (await fetch(url)).arrayBuffer();
+    const archivo = await (await fetch(url)).blob();
+    if (archivo.size > MAX_BYTES_SONIDO) return 'grande';
+    const datos = await archivo.arrayBuffer();
     const ctx = new OfflineAudioContext(1, 1, MUESTREO_AUDIO);
     const buf = await ctx.decodeAudioData(datos);
     const mono = new Float32Array(buf.length);
@@ -102,9 +108,13 @@ export async function recortarVideo({ url, fps, ini, fin, alProgresar, cancelado
   if (muxVideo !== 'avc') avisos.push('Este navegador no tiene H.264: el vídeo se ha creado en VP9 y puede no abrirse en el iPhone.');
 
   // Sonido original del tramo.
-  const sonido = await leerSonido(url);
+  let sonido = await leerSonido(url);
+  if (sonido === 'grande') {
+    avisos.push('El vídeo es muy grande para copiar su sonido: el vídeo nuevo no tiene sonido.');
+    sonido = null;
+  }
   const codecAudio = sonido ? await elegirCodecAudio() : null;
-  if (sonido && !codecAudio) avisos.push('Este navegador no puede codificar audio: el vídeo recortado no tiene sonido.');
+  if (sonido && !codecAudio) avisos.push('Este navegador no puede codificar audio: el vídeo nuevo no tiene sonido.');
 
   const destino = new ArrayBufferTarget();
   const muxer = new Muxer({
@@ -181,6 +191,13 @@ export async function recortarVideo({ url, fps, ini, fin, alProgresar, cancelado
     video.load();
   }
 }
+
+/**
+ * Convertir a formato compatible: el vídeo entero, copiado a MP4 H.264 (el formato que se abre en todas partes),
+ * con los mismos fotogramas por segundo (la cámara lenta se conserva) y el sonido.
+ * Útil para vídeos HEVC del iPhone: el iPhone sí sabe leerlos, así que la conversión se hace allí.
+ */
+export const convertirVideo = (opciones) => recortarVideo({ ...opciones, ini: 0, fin: null });
 
 /**
  * Adapta el análisis al vídeo recortado: todo se adelanta "desde" segundos y
