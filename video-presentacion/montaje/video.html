@@ -111,19 +111,19 @@ S(7, `
   </div>`,
   (t,$)=>{ headAnim(t,$,6.8); for (let i=0;i<=4;i++) inout($('s'+i),t,0.9+i*0.6,6.8,0.45,40); });
 
-// 1b. Evaluación inicial (formulario con las preguntas reales, sin respuestas)
-const FK = [[0,0],[1.6,0],[2.4,330],[3.9,330],[4.6,660],[6.0,660],[6.7,1060],[8.0,1060],[8.7,1143]];   // [s, scroll en px CSS]
-const FT = [[0.6,'Tus objetivos'],[2.4,'Tu compromiso, del 1 al 10'],[4.6,'Los días que de verdad tienes'],[6.7,'Descanso y carrera'],[8.7,'Salud y lesiones']];
-S(11, `
+// 1b. Evaluación inicial (capturas reales del formulario, vista previa, sin respuestas ni correo)
+const FK = [[0,0],[1.4,0],[2.1,1296],[3.5,1296],[4.2,2569],[5.6,2569],[6.3,3812],[7.3,3812],[7.9,4867],[8.9,4867],[9.6,5910],[10.6,5910],[11.2,6268]];   // [s, scroll en px de la captura (788 de ancho)]
+const FT = [[0.3,'Tu contexto, al completo'],[2.1,'Tus objetivos y tu motivación'],[4.2,'Tu experiencia y tus días reales'],[6.3,'Estrés, sueño y hábitos'],[9.6,'Salud: PAR-Q y lesiones']];
+S(12.6, `
   ${head('PASO 0 · EVALUACIÓN INICIAL', 'Primero,<br><span class="box">te conozco</span>')}
-  <div class="phone" id="w" style="top:470px"><div class="scr" style="height:${Math.round(844*524/390)}px;background:#eef0fb">
-    <img id="fm" src="../capturas/formulario.png" style="position:absolute;left:0;top:0;width:524px"></div></div>
+  <div class="phone" id="w" style="top:470px"><div class="scr" style="height:${Math.round(844*524/390)}px;background:rgb(234,246,247)">
+    <img id="fm" src="../capturas/formulario_real.png" style="position:absolute;left:0;top:0;width:524px"></div></div>
   ${FT.map((x,i)=>`<div class="tag" id="ft${i}" style="top:1700px;opacity:0">${x[1]}</div>`).join('')}`,
-  (t,$)=>{ headAnim(t,$,10.8); inout($('w'),t,0.5,10.8,0.5,100);
+  (t,$)=>{ headAnim(t,$,12.4); inout($('w'),t,0.5,12.4,0.5,100);
     const u = t-0.6; let y = FK[0][1];
     for (let i=0;i<FK.length-1;i++){ const [ta,ya]=FK[i],[tb,yb]=FK[i+1]; if (u>=ta) y = u>=tb ? yb : lerp(ya,yb,ease((u-ta)/(tb-ta))); }
-    $('fm').style.transform = `translateY(${-y*524/412}px)`;
-    FT.forEach((x,i)=>{ const t0=x[0]+0.6, t1=(FT[i+1]?FT[i+1][0]+0.6:10.8); const el=$('ft'+i);
+    $('fm').style.transform = `translateY(${-y*524/788}px)`;
+    FT.forEach((x,i)=>{ const t0=x[0]+0.6, t1=(FT[i+1]?FT[i+1][0]+0.6:12.4); const el=$('ft'+i);
       el.style.opacity = Math.min(clamp((t-t0)/0.3), clamp((t1-t)/0.25)); }); });
 
 // 3. Planificación: control semanal
