@@ -20,7 +20,7 @@
   .win .bar { height:52px; background:#eef1fb; display:flex; align-items:center; gap:12px; padding:0 22px; color:#3a4060; font-size:23px; font-weight:700; }
   .win .dot { width:16px; height:16px; border-radius:4px; background:#0f9d58; }
   .crop { position:relative; overflow:hidden; }
-  .crop img { position:absolute; left:0; top:0; transform-origin:0 0; }
+  .crop img, .crop img.sh { position:absolute; left:0; top:0; transform-origin:0 0; }
   .call { position:absolute; left:70px; right:70px; }
   .call div { font-size:44px; line-height:1.2; margin-bottom:28px; font-weight:800; font-style:italic; text-transform:uppercase; padding-left:74px; position:relative; }
   .call div:before { content:"✓"; position:absolute; left:0; top:-4px; width:52px; height:52px; border-radius:12px; background:#fff; color:#0A1EDC;
@@ -170,21 +170,45 @@ function clipSeq(img, t, segs) {               // segs: [[carpeta, nFotogramas]]
       if (img.getAttribute('src') !== src) img.setAttribute('src', src); return; } acc += d; }
 }
 
+// 5c. La app de análisis por dentro (capturas de la guía de la app)
+const AP = '../capturas/app/';
+const SHOTS = [  // [archivo, ancho, alto, recorte inicial, recorte final, etiqueta]
+  ['reproductor.jpg',1600,1029,[0,0,1600,1260],[880,170,720,567],'Correcciones con marca de tiempo'],
+  ['esqueleto_sentadilla.jpg',1600,1029,[0,0,1600,1260],[150,120,1100,866],'Esqueleto con IA y ángulos'],
+  ['carrera.jpg',1600,1029,[0,0,1600,1260],[380,140,1000,787],'Carrera: apoyo y tibia'],
+  ['barra_completa.jpg',720,2280,[0,1100,720,567],[0,1120,720,567],'Velocidad de la barra, rep a rep'],
+  ['comparar.jpg',1600,1029,[0,0,1600,1260],[0,90,1600,1260],'Comparar dos vídeos'],
+  ['ficha_cliente.jpg',1600,1029,[0,0,1600,1260],[560,560,1000,787],'Tu historial y tu evolución'],
+];
+const SH = 1.9, SH0 = 0.9;
+S(SH0 + SHOTS.length*SH + 0.4, `
+  ${head('PASO 3 · ANÁLISIS EN VÍDEO', 'Analizo<br><span class="box">cada detalle</span>')}
+  <div class="win" id="w" style="top:540px"><div class="bar"><span class="dot" style="background:#0A1EDC"></span>Mi app de análisis de vídeo</div>
+    <div class="crop" style="height:756px;background:#fff">${SHOTS.map((x,i)=>`<img class="sh" id="sh${i}" src="${AP}${x[0]}" width="${x[1]}" height="${x[2]}" style="opacity:0">`).join('')}</div></div>
+  ${SHOTS.map((x,i)=>`<div class="tag" id="lb${i}" style="top:1400px;opacity:0">${x[5]}</div>`).join('')}`,
+  (t,$)=>{ const end = SH0 + SHOTS.length*SH + 0.2; headAnim(t,$,end); inout($('w'),t,0.5,end,0.5,80);
+    SHOTS.forEach((x,i) => { const t0 = SH0 + i*SH, k = (t - t0)/SH;
+      const im = $('sh'+i), lb = $('lb'+i);
+      const o = i===SHOTS.length-1 ? clamp((t-t0)/0.25) : Math.min(clamp((t-t0)/0.25), clamp((t0+SH+0.25-t)/0.25));
+      im.style.opacity = o; lb.style.opacity = Math.min(o, clamp((end-t)/0.35));
+      const r = x[3].map((v,j)=>lerp(v, x[4][j], ease(clamp(k*1.1))));
+      const sc = 960 / r[2]; im.style.transform = `translate(${-r[0]*sc}px, ${-r[1]*sc}px) scale(${sc})`; }); });
+
 // 6. Fuerza: pérdida de velocidad y RIR
-const SF = [['f1',270],['f2',90],['f3',90]];
-S(15, `
+const SF = [['f1',240],['f2',90],['f3',90]];
+S(14, `
   ${head('PASO 3 · TÉCNICA Y RIR', 'Tu RIR,<br><span class="box">medido</span>')}
   ${clipHTML(SF, 440)}
   <div class="tag" id="tg" style="top:1640px">Pérdida de velocidad → RIR</div>`,
-  (t,$)=>{ headAnim(t,$,14.8); inout($('w'),t,0.5,14.8,0.5,100); inout($('tg'),t,2.0,14.8,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SF); });
+  (t,$)=>{ headAnim(t,$,13.8); inout($('w'),t,0.5,13.8,0.5,100); inout($('tg'),t,2.0,13.8,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SF); });
 
 // 6b. Carrera: análisis de la pisada
-const SC = [['c1',180],['c2',90],['c3',90],['c4',75]];
-S(13.5, `
+const SC = [['c1',150],['c2',90],['c3',90],['c4',75]];
+S(12.5, `
   ${head('PASO 3 · TÉCNICA Y CARRERA', 'Y tu forma<br><span class="box">de correr</span>')}
   ${clipHTML(SC, 440)}
   <div class="tag" id="tg" style="top:1640px">Cadencia · apoyo · tibia · rodilla</div>`,
-  (t,$)=>{ headAnim(t,$,13.3); inout($('w'),t,0.5,13.3,0.5,100); inout($('tg'),t,2.0,13.3,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SC); });
+  (t,$)=>{ headAnim(t,$,12.3); inout($('w'),t,0.5,12.3,0.5,100); inout($('tg'),t,2.0,12.3,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SC); });
 
 // 7. Revisión semanal
 S(8, `
