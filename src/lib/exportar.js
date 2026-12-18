@@ -152,7 +152,7 @@ export function puntosDePausa(doc, ini, fin) {
 // Elección del códec
 // ---------------------------------------------------------------------------
 
-async function elegirCodecVideo(W, H) {
+export async function elegirCodecVideo(W, H) {
   const bitrate = Math.min(12e6, Math.max(2e6, Math.round(W * H * FPS_SALIDA * 0.1)));
   const candidatos = [
     { codec: 'avc1.640033', mux: 'avc', extra: { avc: { format: 'avc' } } }, // H.264: se abre en todas partes

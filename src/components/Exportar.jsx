@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { exportarVideo, exportarDisponible, descargar, puntosDePausa } from '../lib/exportar.js';
 import { crearInforme } from '../lib/informe.js';
+import { crearVideoConclusion, motivoSinConclusion } from '../lib/videoConclusion.js';
 import { convertirVideo } from '../lib/recortar.js';
 import { guardarArchivoAnalisis } from '../lib/carpeta.js';
 import { revisionDisponible } from '../hooks/useRevision.js';
@@ -35,6 +36,7 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
   const [trabajo, setTrabajo] = useState(null); // { tipo: 'video'|'pdf', progreso }
   const [resultado, setResultado] = useState({}); // { video: {url, texto, blob, nombre}, pdf: {...} }
   const [error, setError] = useState(null);
+  const [ejercicio, setEjercicio] = useState(analisis?.ejercicio || '');
   const cancelar = useRef(false);
 
   // Liberar las vistas previas al cerrar.
@@ -59,6 +61,26 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
       setResultado((r) => ({ ...r, video: { url: URL.createObjectURL(blob), blob, ...g, avisos } }));
     } catch (e) {
       if (e?.name !== 'AbortError') setError('No se ha podido crear el vídeo. ' + (e?.message || ''));
+    }
+    setTrabajo(null);
+  };
+
+  // Vídeo de conclusión: la serie, la pérdida de velocidad y el RIR aproximado.
+  const sinConclusion = doc.tipo === 'carrera' ? 'Solo para ejercicios de fuerza con la barra seguida.' : motivoSinConclusion(doc);
+  const crearConclusion = async () => {
+    setError(null);
+    cancelar.current = false;
+    setTrabajo({ tipo: 'conclusion', progreso: 0 });
+    try {
+      const { blob, avisos } = await crearVideoConclusion({
+        url, doc, fps, ejercicio, cliente: cliente?.nombre, fecha: analisis?.fecha,
+        alProgresar: (p) => setTrabajo({ tipo: 'conclusion', progreso: p }),
+        cancelado: () => cancelar.current,
+      });
+      const g = await guardarODescargar(analisis, `${base}_conclusion.mp4`, blob);
+      setResultado((r) => ({ ...r, conclusion: { url: URL.createObjectURL(blob), blob, ...g, avisos } }));
+    } catch (e) {
+      if (e?.name !== 'AbortError') setError('No se ha podido crear el vídeo de conclusión. ' + (e?.message || ''));
     }
     setTrabajo(null);
   };
@@ -118,7 +140,7 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
   const barra = (tipo) => trabajo?.tipo === tipo && (
     <div className="progreso">
       <div style={{ width: `${Math.round(trabajo.progreso * 100)}%` }} />
-      <span>{tipo === 'video' ? 'Creando vídeo' : tipo === 'convertir' ? 'Convirtiendo' : 'Creando PDF'}… {Math.round(trabajo.progreso * 100)} %</span>
+      <span>{tipo === 'video' || tipo === 'conclusion' ? 'Creando vídeo' : tipo === 'convertir' ? 'Convirtiendo' : 'Creando PDF'}… {Math.round(trabajo.progreso * 100)} %</span>
     </div>
   );
   const hecho = (r, etiqueta) => r && (
@@ -192,6 +214,40 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
                 <>
                   <video className="vista-previa" src={resultado.video.url} controls playsInline />
                   {hecho(resultado.video, 'vídeo')}
+                </>
+              )}
+            </>
+          )}
+        </section>
+
+        {/* ---------- Vídeo de conclusión ---------- */}
+        <section className="bloque-export">
+          <h3>Vídeo de conclusión para el cliente</h3>
+          <p className="ayuda">
+            Se crea solo a partir del seguimiento de la barra: la serie con la trayectoria y la velocidad de cada repetición,
+            la cuenta de la pérdida de velocidad y el nivel de esfuerzo con un <strong>RIR aproximado</strong>. Sale en vertical u
+            horizontal según el vídeo.
+          </p>
+          {!exportarDisponible ? (
+            <p className="error-texto">Este navegador no puede crear vídeos. Usa Chrome o Edge actualizados (o Safari 16.4+ en el iPhone).</p>
+          ) : sinConclusion ? (
+            <p className="ayuda"><strong>No disponible:</strong> {sinConclusion}</p>
+          ) : (
+            <>
+              <div className="opciones-export">
+                <label>
+                  <span>Ejercicio (sale en la portada)</span>
+                  <input value={ejercicio} onChange={(e) => setEjercicio(e.target.value)} placeholder="p. ej. Sentadilla" disabled={ocupado} />
+                </label>
+              </div>
+              {barra('conclusion') || (
+                <button className="btn-primario" onClick={crearConclusion} disabled={ocupado}>Crear vídeo de conclusión</button>
+              )}
+              {trabajo?.tipo === 'conclusion' && <button className="btn-sec" onClick={() => { cancelar.current = true; }}>Cancelar</button>}
+              {resultado.conclusion && (
+                <>
+                  <video className="vista-previa" src={resultado.conclusion.url} controls playsInline />
+                  {hecho(resultado.conclusion, 'vídeo')}
                 </>
               )}
             </>
