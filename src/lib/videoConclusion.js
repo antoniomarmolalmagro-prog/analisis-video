@@ -4,7 +4,7 @@
 
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { videoAuxiliar, buscar, centroFotograma, elegirCodecVideo } from './exportar.js';
-import { analizarBarra, trayectoriaDe, nivelEsfuerzo, NIVELES_ESFUERZO, BARRA_VACIA } from './barra.js';
+import { analizarBarra, trayectoriaDe, nivelEsfuerzo, NIVELES_ESFUERZO, BARRA_VACIA, direccionDe } from './barra.js';
 
 const FPS = 30;
 const AZUL = '#2563eb', TEXTO = '#1f2328', TENUE = '#6b7280', AMAR = '#facc15', ROJO = '#ef4444';
@@ -38,6 +38,8 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
   const tr = trayectoriaDe(doc.anotaciones);
   const factor = { ...BARRA_VACIA, ...(doc.barra || {}) }.factorLento || 1; // cámara lenta
   const conUnidad = !!datos.unidad;
+  const dir = direccionDe(doc.barra);
+  const vertical0 = dir.valor === 'arriba'; // textos de «subida» solo cuando el esfuerzo es hacia arriba
   const v1 = reps[0].vMedia;
   const ultima = reps[reps.length - 1];
   const perdida = Math.round(datos.perdida);
@@ -138,7 +140,7 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
     ctx.scale(panelK, panelK);
     const w = 960, h = 480;
     tarjeta(0, 0, w, h);
-    texto(conUnidad ? 'Velocidad de cada subida (m/s)' : 'Velocidad de cada subida (% de la 1.ª)', 50, 80, { f: F(700, 44) });
+    texto(`Velocidad de cada ${vertical0 ? 'subida' : 'repetición'} ${conUnidad ? '(m/s)' : '(% de la 1.ª)'}`, 50, 80, { f: F(700, 44) });
     const N = reps.length, base = h - 90, escV = 215 / vMax;
     const hueco = N > 8 ? 14 : 30, bw = Math.min(120, (w - 100 - hueco * (N - 1)) / N), gx = (w - (N * bw + (N - 1) * hueco)) / 2;
     const tamNum = Math.min(38, bw * 0.38);
@@ -178,12 +180,12 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
     ctx.restore();
   };
   const mensaje = (tv) => {
-    if (tv < reps[0].inicio - 0.6 * factor) return 'La app sigue el centro del disco';
-    if (tv >= ultima.fin + 0.6 * factor) return perdida < 15 ? 'La velocidad apenas cae' : 'Cada subida, más lenta';
+    if (tv < reps[0].inicio - 0.6 * factor) return vertical0 ? 'La app sigue el centro del disco' : 'La app sigue el punto marcado';
+    if (tv >= ultima.fin + 0.6 * factor) return perdida < 15 ? 'La velocidad apenas cae' : (vertical0 ? 'Cada subida, más lenta' : 'Cada repetición, más lenta');
     let m = null;
     reps.forEach((r, i) => {
-      if (tv >= r.inicio - 0.6 * factor && tv < r.inicio) m = `Rep. ${i + 1}: baja`;
-      if (tv >= r.inicio && tv < r.fin) m = `Rep. ${i + 1}: sube ▲`;
+      if (tv >= r.inicio - 0.6 * factor && tv < r.inicio) m = `Rep. ${i + 1}: ${dir.excentrica}`;
+      if (tv >= r.inicio && tv < r.fin) m = `Rep. ${i + 1}: ${dir.concentrica}`;
       if (tv >= r.fin && tv < r.fin + 0.6 * factor) m = `Rep. ${i + 1}: ${etiquetaVLarga(r.vMedia)}`;
     });
     return m;

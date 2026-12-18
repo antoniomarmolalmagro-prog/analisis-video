@@ -568,15 +568,15 @@ export default function App() {
     usarPlantilla({
       id: 'barra', herramienta: 'barra',
       nombre: continuar ? 'Continuar el seguimiento de la barra' : 'Seguir la barra',
-      ayuda: 'Toca el centro del extremo de la barra (el centro del disco). En el móvil, mantén el dedo para afinar con la lupa.',
+      ayuda: 'Toca el centro del extremo de la barra (el centro del disco) o, en poleas y mancuernas, el asa. En el móvil, mantén el dedo para afinar con la lupa.',
     });
   };
   const calibrarDisco = () => {
     if (plantillaActiva?.id === 'calibracion') return setPlantillaActiva(null);
     usarPlantilla({
-      id: 'calibracion', herramienta: 'linea', corto: `Disco ${doc.barra.refCm} cm`,
-      nombre: 'Medir el disco',
-      ayuda: 'Arrastra de un borde del disco al borde opuesto, pasando por el centro (su diámetro).',
+      id: 'calibracion', herramienta: 'linea', corto: `Referencia ${doc.barra.refCm} cm`,
+      nombre: 'Medir la referencia',
+      ayuda: `Arrastra de un extremo al otro de lo que vas a medir (${doc.barra.refCm} cm): de un borde del disco al opuesto pasando por el centro, o de un lado al otro del asa.`,
     });
   };
   // Se ha tocado la barra: seguirla desde este fotograma.
@@ -598,7 +598,7 @@ export default function App() {
         cancelado: () => cancelarSeguimiento.current,
       });
       if (r.puntos.length < 3) {
-        mostrarAviso('No se ha podido seguir la barra desde aquí. Prueba a tocar justo en el centro del disco.');
+        mostrarAviso('No se ha podido seguir la barra desde aquí. Prueba a tocar justo en el centro del disco o del asa.');
       } else {
         cambiar((d) => {
           const previa = trayectoriaDe(d.anotaciones);

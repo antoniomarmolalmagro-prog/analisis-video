@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { formatTime } from '../lib/time.js';
 import { FACTORES_LENTO } from '../lib/carrera.js';
-import { calibracion, trayectoriaDe, nivelEsfuerzo, NIVELES_ESFUERZO } from '../lib/barra.js';
+import { calibracion, trayectoriaDe, nivelEsfuerzo, NIVELES_ESFUERZO, DIRECCIONES, direccionDe } from '../lib/barra.js';
 
 export default function BarraPanel({
   barra, setBarra, anotaciones, resultado, seguimiento, perdidoEn, plantillaActiva,
@@ -31,34 +31,48 @@ export default function BarraPanel({
         <p className="ayuda">Si a 1× el movimiento ya se ve a cámara lenta, elige el factor; si no, las velocidades saldrían bajas.</p>
       </section>
 
-      {/* ---------- 2. Referencia de tamaño ---------- */}
+      {/* ---------- 2. Dirección del esfuerzo ---------- */}
       <section className="bloque">
-        <h3>2. Medir el disco <span className="tenue">(opcional)</span></h3>
+        <h3>2. Dirección del esfuerzo</h3>
+        <select value={direccionDe(barra).valor} onChange={(e) => setBarra((b) => ({ ...b, direccion: e.target.value }))}>
+          {DIRECCIONES.map((d) => <option key={d.valor} value={d.valor}>{d.nombre}</option>)}
+        </select>
         <p className="ayuda">
-          Para ver la velocidad en <strong>m/s</strong>, mide el diámetro de un disco de la barra. Sin medirlo, la velocidad se muestra
-          en % de la 1.ª repetición; <strong>la pérdida de velocidad sale igual de exacta</strong>.
+          Hacia dónde se mueve la barra o el asa <strong>cuando el cliente hace fuerza</strong> (fase concéntrica).
+          Ej.: {direccionDe(barra).ejemplos}. Se puede cambiar después de seguir la barra: las repeticiones se recalculan solas.
+        </p>
+      </section>
+
+      {/* ---------- 3. Referencia de tamaño ---------- */}
+      <section className="bloque">
+        <h3>3. Medir una referencia <span className="tenue">(opcional)</span></h3>
+        <p className="ayuda">
+          Para ver la velocidad en <strong>m/s</strong>, dibuja una línea sobre algo de tamaño conocido: el diámetro de un disco
+          (45 cm en los olímpicos) o, en poleas y mancuernas, el ancho del asa o del disco de la mancuerna. Sin medir nada,
+          la velocidad se muestra en % de la 1.ª repetición; <strong>la pérdida de velocidad sale igual de exacta</strong>.
         </p>
         <div className="fila">
           <label className="grupo">
-            Diámetro
+            Medida
             <input
               className="num-corto" type="number" min="5" max="100" step="0.5" value={barra.refCm}
               onChange={(e) => setBarra((b) => ({ ...b, refCm: Number(e.target.value) || 45 }))}
             /> cm
           </label>
           <button className={'btn-sec' + (midiendoDisco ? ' activo-sec' : '')} onClick={onCalibrar}>
-            {midiendoDisco ? 'Cancelar' : cal ? 'Volver a medir' : 'Medir el disco'}
+            {midiendoDisco ? 'Cancelar' : cal ? 'Volver a medir' : 'Medir la referencia'}
           </button>
         </div>
-        <p className="ayuda">{cal ? '✓ Disco medido.' : 'Los discos olímpicos grandes miden 45 cm (también los de 5–10 kg «bumper»).'}</p>
+        <p className="ayuda">{cal ? '✓ Referencia medida.' : 'Los discos olímpicos grandes miden 45 cm (también los de 5–10 kg «bumper»). Escribe la medida real de lo que vayas a medir.'}</p>
       </section>
 
       {/* ---------- 3. Seguimiento ---------- */}
       <section className="bloque">
-        <h3>3. Seguir la barra</h3>
+        <h3>4. Seguir la barra</h3>
         <p className="ayuda">
           Ve al fotograma en que empieza la serie, pulsa <strong>«Marcar la barra»</strong> y toca el <strong>centro del extremo de la barra</strong>{' '}
-          (el centro del disco). La app la sigue sola hasta el final del vídeo o hasta la salida del bucle.
+          (el centro del disco). En poleas o mancuernas, toca el <strong>asa</strong>, la mancuerna o la mano: algo con contraste que no gire mucho.
+          La app lo sigue solo hasta el final del vídeo o hasta la salida del bucle.
         </p>
         {seguimiento ? (
           <>
@@ -96,18 +110,18 @@ export default function BarraPanel({
       </section>
 
       {/* ---------- Resultados ---------- */}
-      {resultado && <Resultados resultado={resultado} onIr={onIr} onAlternar={alternarRep} />}
+      {resultado && <Resultados resultado={resultado} fase={direccionDe(barra).fase} onIr={onIr} onAlternar={alternarRep} />}
     </div>
   );
 }
 
-function Resultados({ resultado, onIr, onAlternar }) {
+function Resultados({ resultado, fase, onIr, onAlternar }) {
   const { reps, unidad, perdida, incluidas } = resultado;
   if (!reps.length) {
     return (
       <section className="bloque">
         <h3>Repeticiones</h3>
-        <p className="ayuda">No se ha detectado ninguna subida. ¿El seguimiento cubre la serie completa?</p>
+        <p className="ayuda">No se ha detectado ninguna repetición. ¿El seguimiento cubre la serie completa? ¿Está bien elegida la dirección del esfuerzo?</p>
       </section>
     );
   }
@@ -147,7 +161,7 @@ function Resultados({ resultado, onIr, onAlternar }) {
         </tbody>
       </table>
       <p className="ayuda">
-        Velocidad media de la subida (fase concéntrica). Desmarca «Cuenta» si se ha detectado algo que no es una repetición
+        Velocidad media de la {fase} (fase concéntrica). Desmarca «Cuenta» si se ha detectado algo que no es una repetición
         (p. ej. sacar la barra del soporte). Pulsa el número para ir a esa repetición.
       </p>
       <details className="tabla-niveles">

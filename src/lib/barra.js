@@ -13,7 +13,19 @@
 
 import { videoAuxiliar, buscar } from './exportar.js';
 
-export const BARRA_VACIA = { factorLento: 1, refCm: 45, excluidas: [], incluidasAMano: [] };
+export const BARRA_VACIA = { factorLento: 1, refCm: 45, direccion: 'arriba', excluidas: [], incluidasAMano: [] };
+
+/**
+ * Hacia dónde va la fase de esfuerzo (concéntrica) en la imagen.
+ * fase: cómo se llama esa fase en los textos; excentrica / concentrica: rótulos cortos del vídeo de conclusión.
+ */
+export const DIRECCIONES = [
+  { valor: 'arriba', nombre: 'Hacia arriba', ejemplos: 'sentadilla, press, peso muerto, remo con barra o mancuerna, dominadas', fase: 'subida', excentrica: 'baja', concentrica: 'sube ▲' },
+  { valor: 'abajo', nombre: 'Hacia abajo', ejemplos: 'jalón al pecho, tríceps en polea', fase: 'bajada', excentrica: 'sube', concentrica: 'baja ▼' },
+  { valor: 'derecha', nombre: 'Horizontal, hacia la derecha del vídeo', ejemplos: 'remo en polea, press horizontal…', fase: 'fase de esfuerzo', excentrica: 'vuelve', concentrica: 'esfuerzo ▶' },
+  { valor: 'izquierda', nombre: 'Horizontal, hacia la izquierda del vídeo', ejemplos: 'remo en polea, press horizontal…', fase: 'fase de esfuerzo', excentrica: 'vuelve', concentrica: '◀ esfuerzo' },
+];
+export const direccionDe = (barra) => DIRECCIONES.find((d) => d.valor === barra?.direccion) || DIRECCIONES[0];
 
 const LADO_TRABAJO = 540; // los fotogramas se analizan reducidos a este tamaño (más rápido)
 const UMBRAL_PERDIDA = 0.5; // parecido mínimo (de -1 a 1) para dar por buena la posición
@@ -210,7 +222,10 @@ export function analizarBarra(doc) {
   const barra = { ...BARRA_VACIA, ...(doc.barra || {}) };
   const f = barra.factorLento || 1;
   const t = tr.tiempos.map((x) => x / f); // tiempo real
-  const yArriba = tr.puntos.map((p) => -p[1]); // en la imagen, la y crece hacia abajo
+  // Posición a lo largo de la dirección del esfuerzo: crece durante la fase concéntrica.
+  // (En la imagen, la y crece hacia abajo y la x hacia la derecha.)
+  const proyectar = { arriba: (p) => -p[1], abajo: (p) => p[1], derecha: (p) => p[0], izquierda: (p) => -p[0] }[barra.direccion] || ((p) => -p[1]);
+  const yArriba = tr.puntos.map(proyectar);
   const cal = calibracion(doc.anotaciones || []);
   const mPorPx = cal ? barra.refCm / 100 / cal.px : null;
 
