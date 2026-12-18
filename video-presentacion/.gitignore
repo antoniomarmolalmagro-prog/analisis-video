@@ -1,0 +1,6 @@
+# Vídeos con personas reales y renders: no se suben (el repositorio es público)
+clips/
+frames/
+salida/
+*.mp4
+*.mov
