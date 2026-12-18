@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>EVALUACIÓN INICIAL ATLETA HÍBRIDO</title>
+<!-- Recreación del formulario de evaluación inicial con sus preguntas reales (sin respuestas) -->
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:412px; background:#eef0fb; font-family: Roboto, Inter, Arial, sans-serif; color:#202124; padding:12px 10px 40px; }
+  .card { background:#fff; border-radius:10px; border:1px solid #dadce0; padding:22px 20px; margin-bottom:12px; }
+  .top { border-top:10px solid #0A1EDC; padding-top:20px; }
+  .top h1 { font-size:26px; font-weight:500; line-height:1.2; margin-bottom:10px; }
+  .top p { font-size:14px; color:#3c4043; line-height:1.45; }
+  .req { color:#d93025; font-size:13px; margin-top:12px; border-top:1px solid #e0e0e0; padding-top:12px; }
+  .sec { background:#0A1EDC; color:#fff; border-radius:10px 10px 0 0; padding:9px 18px; font-size:14px; font-weight:500; display:inline-block; }
+  .secbox { border-top:none; border-radius:0 10px 10px 10px; }
+  .secbox h2 { font-size:20px; font-weight:500; }
+  .q { font-size:16px; line-height:1.4; margin-bottom:6px; }
+  .q:after { content:" *"; color:#d93025; }
+  .h { font-size:12.5px; color:#5f6368; line-height:1.45; white-space:pre-line; margin-bottom:14px; }
+  .ans { border-bottom:1px solid #9aa0a6; color:#70757a; font-size:14px; padding:6px 0 7px; width:75%; margin-top:6px; }
+  .ans.long { width:100%; }
+  .scale { display:flex; justify-content:space-between; align-items:center; margin-top:10px; }
+  .scale div { text-align:center; font-size:13px; color:#3c4043; }
+  .scale i { display:block; width:20px; height:20px; border:2px solid #5f6368; border-radius:50%; margin:8px auto 0; }
+  .opt { display:flex; align-items:center; gap:14px; font-size:14px; margin:12px 0; }
+  .opt i { width:20px; height:20px; border:2px solid #5f6368; border-radius:50%; flex:none; }
+</style>
+</head>
+<body>
+  <div class="card top">
+    <h1>EVALUACIÓN INICIAL ATLETA HÍBRIDO</h1>
+        <div class="req">* Indica que la pregunta es obligatoria</div>
+  </div>
+
+  <div class="card" id="q-obj">
+    <div class="q">¿Cuáles son tus objetivos?</div>
+    <div class="h">A corto, medio y largo plazo. Defínelos de forma precisa.
+Expresiones como “lograr mi máximo potencial” son demasiado vagas. No definen nada.
+Quiero que seas lo más concreto posible.</div>
+    <div class="ans long">Tu respuesta</div>
+  </div>
+
+  <div class="card" id="q-ded">
+    <div class="q">¿Cuál va a ser tu nivel de dedicación del 1 al 10?</div>
+    <div class="h">■ 1: Quiero resultados, pero sin modificar ningún aspecto de mi vida actual y con el mínimo nivel de implicación a la hora de registrar mis entrenamientos.
+■ 5: Estoy dispuesto a hacer cambios, pero solo estoy dispuesto a registrar los datos de peso, repeticiones y RIR del entrenamiento.
+■ 10: Esto es una prioridad para mí y estoy dispuesto a hacer lo que sea por lograr mis objetivos, aportando todos los datos que sean necesarios.</div>
+    <div class="scale"></div>
+  </div>
+
+  <div class="card" id="q-dias">
+    <div class="q">¿Cuántos días puedes entrenar con total seguridad?</div>
+    <div class="h">Si son días fijos indícalos.
+El diseño del plan de entrenamiento se ajustará a este número.
+<b style="color:#202124">Piénsalo bien. El entrenamiento se debe adaptar a tu vida, NUNCA AL CONTRARIO.</b></div>
+    <div class="ans">Tu respuesta</div>
+  </div>
+
+  <div class="card" id="q-run">
+    <div class="q">¿Eres capaz de correr 45-60' seguidos?</div>
+    <div class="ans">Tu respuesta</div>
+  </div>
+  <div class="card">
+    <div class="q">Si has realizado alguna carrera (5K, 10K,..., Hyrox) indica tus últimas marcas. ¿Cuándo fueron?</div>
+    <div class="ans long">Tu respuesta</div>
+  </div>
+
+  <div class="card" id="q-sueno">
+    <div class="q">¿Cuánto duermes al día? ¿En qué horarios? ¿Cómo es la calidad de tu descanso?</div>
+    <div class="h">El sueño puede ser un talón de Aquiles en la mayoría de personas. La mayoría no es consciente del enorme impacto que tiene a todos los niveles.</div>
+    <div class="ans long">Tu respuesta</div>
+  </div>
+
+  <div class="card" id="q-parq">
+    <div class="q">PAR-Q</div>
+    <div class="h">Si alguna de las siguientes preguntas es afirmativa [SÍ] el usuario debería consultar con un profesional médico antes de realizar ejercicio físico de intensidad.
+1- ¿Alguna vez su médico le ha indicado que tiene un problema cardiovascular…?
+2- ¿Sufre dolores frecuentes en el pecho cuando realiza algún tipo de actividad física?
+…</div>
+    </div>
+  <div class="card">
+    <div class="q">Sobre el PAR-Q ¿Alguna es afirmativa? ¿Cuál? ¿Explícame la situación?</div>
+    <div class="ans long">Tu respuesta</div>
+  </div>
+
+  <div class="card" id="q-les">
+    <div class="q">Respecto al aparato locomotor: ¿Tienes o has tenido lesiones? ¿Cuáles? ¿Molestias? ¿Dolores?</div>
+    <div class="ans long">Tu respuesta</div>
+  </div>
+<script>
+  document.querySelector('#q-ded .scale').innerHTML = Array.from({length:10},(_,i)=>`<div>${i+1}<i></i></div>`).join('');
+</script>
+</body>
+</html>

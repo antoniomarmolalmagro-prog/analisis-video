@@ -100,22 +100,38 @@ S(5.5, `
            inout($('tt'),t,0.5,5.3); inout($('sb'),t,1.0,5.3); });
 
 // 2. El método
-S(6.5, `
-  ${head('EL MÉTODO', 'Cuatro piezas<br><span class="box">que encajan</span>')}
-  <div class="steps" style="top:560px">
+S(7, `
+  ${head('EL MÉTODO', 'Cinco piezas<br><span class="box">que encajan</span>')}
+  <div class="steps" style="top:540px">
+    <div class="s" id="s0"><div class="n">0</div><div class="x">Te conozco<small>Evaluación inicial completa</small></div></div>
     <div class="s" id="s1"><div class="n">1</div><div class="x">Planifico tu bloque<small>En una hoja de seguimiento propia</small></div></div>
     <div class="s" id="s2"><div class="n">2</div><div class="x">Registras cada serie<small>Desde el móvil, en el gimnasio</small></div></div>
     <div class="s" id="s3"><div class="n">3</div><div class="x">Analizo tu técnica<small>En fuerza y en carrera, con vídeo</small></div></div>
     <div class="s" id="s4"><div class="n">4</div><div class="x">Revisamos y ajusto<small>Cada semana, con datos</small></div></div>
   </div>`,
-  (t,$)=>{ headAnim(t,$,6.3); for (let i=1;i<=4;i++) inout($('s'+i),t,0.9+i*0.7,6.3,0.45,40); });
+  (t,$)=>{ headAnim(t,$,6.8); for (let i=0;i<=4;i++) inout($('s'+i),t,0.9+i*0.6,6.8,0.45,40); });
+
+// 1b. Evaluación inicial (formulario con las preguntas reales, sin respuestas)
+const FK = [[0,0],[1.6,0],[2.4,330],[3.9,330],[4.6,660],[6.0,660],[6.7,1060],[8.0,1060],[8.7,1143]];   // [s, scroll en px CSS]
+const FT = [[0.6,'Tus objetivos'],[2.4,'Tu compromiso, del 1 al 10'],[4.6,'Los días que de verdad tienes'],[6.7,'Descanso y carrera'],[8.7,'Salud y lesiones']];
+S(11, `
+  ${head('PASO 0 · EVALUACIÓN INICIAL', 'Primero,<br><span class="box">te conozco</span>')}
+  <div class="phone" id="w" style="top:470px"><div class="scr" style="height:${Math.round(844*524/390)}px;background:#eef0fb">
+    <img id="fm" src="../capturas/formulario.png" style="position:absolute;left:0;top:0;width:524px"></div></div>
+  ${FT.map((x,i)=>`<div class="tag" id="ft${i}" style="top:1700px;opacity:0">${x[1]}</div>`).join('')}`,
+  (t,$)=>{ headAnim(t,$,10.8); inout($('w'),t,0.5,10.8,0.5,100);
+    const u = t-0.6; let y = FK[0][1];
+    for (let i=0;i<FK.length-1;i++){ const [ta,ya]=FK[i],[tb,yb]=FK[i+1]; if (u>=ta) y = u>=tb ? yb : lerp(ya,yb,ease((u-ta)/(tb-ta))); }
+    $('fm').style.transform = `translateY(${-y*524/412}px)`;
+    FT.forEach((x,i)=>{ const t0=x[0]+0.6, t1=(FT[i+1]?FT[i+1][0]+0.6:10.8); const el=$('ft'+i);
+      el.style.opacity = Math.min(clamp((t-t0)/0.3), clamp((t1-t)/0.25)); }); });
 
 // 3. Planificación: control semanal
 S(8, `
   ${head('PASO 1 · PLANIFICACIÓN', 'Un bloque<br><span class="box">pensado para ti</span>')}
   <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Hoja de seguimiento · Control semanal</div>
     <div class="crop" id="cb"><img id="im" src="${IMG}excel_control.png" width="3000" height="1800"></div></div>
-  <div class="call" id="cl" style="top:1350px"><div>Objetivo del bloque</div><div>Doble progresión</div><div>Tareas cada semana</div></div>`,
+  <div class="call" id="cl" style="top:1350px"><div>Objetivo del bloque</div><div>Progresión según tu nivel y objetivo</div><div>Tareas cada semana</div></div>`,
   (t,$,r)=>{ headAnim(t,$,7.8); inout($('w'),t,0.7,7.8,0.5,80);
     cropKF($('im'),$('cb'),t,[[1.6,[70,180,2860,1050]],[3.0,[90,300,1000,560]],[5.2,[90,300,1000,560]],[6.6,[90,560,1300,700]]]);
     [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,3.0+i*0.9,7.8,0.4,30)); });
