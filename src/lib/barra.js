@@ -311,3 +311,18 @@ export function resumenBarra(doc) {
     vUltima: a.unidad ? validas[validas.length - 1].vMedia : null,
   };
 }
+
+/**
+ * Nivel de esfuerzo y RIR aproximado a partir de la pérdida de velocidad (en %).
+ * RIR = repeticiones que quedaban en reserva. Es orientativo: depende del ejercicio y de la persona.
+ */
+export const NIVELES_ESFUERZO = [
+  { hasta: 15, rango: 'Menos de 15 %', nombre: 'Muchas en reserva', rir: 'RIR ≈ 5 o más', color: '#16a34a' },
+  { hasta: 25, rango: '15–25 %', nombre: 'Cansancio moderado', rir: 'RIR ≈ 3–4', color: '#65a30d' },
+  { hasta: 40, rango: '25–40 %', nombre: 'Serie exigente', rir: 'RIR ≈ 1–2', color: '#d97706' },
+  { hasta: Infinity, rango: 'Más de 40 %', nombre: 'Cerca del fallo', rir: 'RIR ≈ 0–1', color: '#dc2626' },
+];
+export function nivelEsfuerzo(perdida) {
+  if (perdida == null) return null;
+  return NIVELES_ESFUERZO.find((n) => Math.round(perdida) < n.hasta) || NIVELES_ESFUERZO[NIVELES_ESFUERZO.length - 1];
+}

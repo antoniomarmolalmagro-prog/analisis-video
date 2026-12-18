@@ -5,7 +5,7 @@
 import { videoAuxiliar, buscar, centroFotograma, pintarFotograma, puntosDePausa, NOMBRE_PRIORIDAD } from './exportar.js';
 import { textoMedida, NOMBRES_TIPO } from './draw.js';
 import { calcularCarrera } from './carrera.js';
-import { analizarBarra } from './barra.js';
+import { analizarBarra, nivelEsfuerzo } from './barra.js';
 import { formatTime } from './time.js';
 
 const A4 = { w: 210, h: 297 };
@@ -105,6 +105,8 @@ export async function crearInforme({ url, doc, fps, cliente, ejercicio, fecha, n
       const v1 = validas[0].vMedia;
       const fmtV = (v) => (barra.unidad ? `${v.toFixed(2).replace('.', ',')} m/s` : `${Math.round((v / v1) * 100)} % de la 1.ª`);
       if (barra.perdida != null) parrafo(`Pérdida de velocidad de la 1.ª a la última repetición: ${Math.round(barra.perdida)} %`, 12, 'bold');
+      const nivel = barra.incluidas >= 2 ? nivelEsfuerzo(barra.perdida) : null;
+      if (nivel) parrafo(`Nivel de esfuerzo: ${nivel.nombre} (${nivel.rir}, orientativo)`, 11, 'normal');
       parrafo(`${barra.incluidas} repeticiones. Velocidad media de cada subida:`, 10.5);
       y += 1;
       // Imagen de la trayectoria (al final de la última repetición) y, al lado, la lista de repeticiones.

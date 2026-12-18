@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { formatTime } from '../lib/time.js';
 import { FACTORES_LENTO } from '../lib/carrera.js';
-import { calibracion, trayectoriaDe } from '../lib/barra.js';
+import { calibracion, trayectoriaDe, nivelEsfuerzo, NIVELES_ESFUERZO } from '../lib/barra.js';
 
 export default function BarraPanel({
   barra, setBarra, anotaciones, resultado, seguimiento, perdidoEn, plantillaActiva,
@@ -113,6 +113,7 @@ function Resultados({ resultado, onIr, onAlternar }) {
   }
   const validas = reps.filter((r) => r.incluida);
   const v1 = validas[0]?.vMedia;
+  const nivel = incluidas >= 2 ? nivelEsfuerzo(perdida) : null;
   // Sin medir el disco, las velocidades se expresan en % de la primera repetición.
   const fmtV = (v) => (unidad ? `${v.toFixed(2).replace('.', ',')} m/s` : v1 ? `${Math.round((v / v1) * 100)} %` : '—');
 
@@ -123,6 +124,11 @@ function Resultados({ resultado, onIr, onAlternar }) {
         <strong>{perdida != null ? `${Math.round(perdida)} %` : '—'}</strong>
         <span>pérdida de velocidad<br /><span className="tenue">de la 1.ª a la última ({incluidas} reps)</span></span>
       </div>
+      {nivel && (
+        <p className="nivel-esfuerzo" style={{ '--nivel': nivel.color }}>
+          <strong>{nivel.nombre}</strong> · {nivel.rir}
+        </p>
+      )}
       {validas.length >= 2 && <BarrasVelocidad reps={validas} fmtV={fmtV} />}
       <table className="tabla-tiempos tabla-reps">
         <thead>
@@ -144,10 +150,25 @@ function Resultados({ resultado, onIr, onAlternar }) {
         Velocidad media de la subida (fase concéntrica). Desmarca «Cuenta» si se ha detectado algo que no es una repetición
         (p. ej. sacar la barra del soporte). Pulsa el número para ir a esa repetición.
       </p>
-      <p className="ayuda">
-        Orientativo: en sentadilla o press banca, una pérdida en torno al 20 % suele dejar aún varias repeticiones en reserva, y por encima del
-        40 % se está cerca del fallo. Depende del ejercicio y de la persona.
-      </p>
+      <details className="tabla-niveles">
+        <summary>Nivel de esfuerzo y RIR aproximado</summary>
+        <table className="tabla-tiempos">
+          <thead><tr><th>Pérdida</th><th>Nivel</th><th>RIR</th></tr></thead>
+          <tbody>
+            {NIVELES_ESFUERZO.map((n) => (
+              <tr key={n.rango} className={n === nivel ? 'activo' : ''}>
+                <td><span className="punto-nivel" style={{ background: n.color }} />{n.rango}</td>
+                <td>{n.nombre}</td>
+                <td>{n.rir.replace('RIR ', '')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="ayuda">
+          RIR = repeticiones que quedaban en reserva. Es orientativo (pensado para sentadilla, press banca y similares): depende del
+          ejercicio y de la persona. Si la pérdida sale negativa, la serie fue a más y quedaban muchas en reserva.
+        </p>
+      </details>
     </section>
   );
 }

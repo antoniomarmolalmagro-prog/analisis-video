@@ -483,3 +483,10 @@ a.btn-sec { text-decoration: none; display: inline-block; }
 .grafica-medida { width: 100%; height: auto; max-height: 190px; cursor: crosshair; }
 .g-punto { fill: #257de0; stroke: var(--superficie); stroke-width: 2; }
 .g-ahora { stroke: var(--texto); stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+/* Nivel de esfuerzo (RIR aproximado) bajo la pérdida de velocidad */
+.nivel-esfuerzo { margin: 4px 0 0; text-align: center; font-size: 14px; padding: 6px 8px; border-radius: 6px; border-left: 5px solid var(--nivel); background: color-mix(in srgb, var(--nivel) 10%, white); }
+.tabla-niveles summary { cursor: pointer; font-size: 13px; font-weight: 600; margin-top: 6px; }
+.tabla-niveles td, .tabla-niveles th { text-align: left !important; }
+.tabla-niveles tr.activo td { font-weight: 700; }
+.punto-nivel { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
