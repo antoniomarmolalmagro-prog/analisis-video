@@ -199,6 +199,21 @@ function suavizar(v, ventana) {
   return out;
 }
 
+/**
+ * Filtro de Hampel: si un punto se aleja mucho de la mediana de sus vecinos (±3 fotogramas),
+ * se cambia por esa mediana. Un salto suelto se corrige; una subida o bajada real, no.
+ */
+function quitarSaltos(x) {
+  const rango = Math.max(...x) - Math.min(...x);
+  const med = (w) => { const o = [...w].sort((a, b) => a - b); return o[o.length >> 1]; };
+  return x.map((v, i) => {
+    const w = x.slice(Math.max(0, i - 3), Math.min(x.length, i + 4));
+    const m = med(w);
+    const mad = med(w.map((u) => Math.abs(u - m))) * 1.4826;
+    return Math.abs(v - m) > Math.max(3 * mad, rango * 0.08) ? m : v;
+  });
+}
+
 /** Longitud en píxeles de la línea de calibración (diámetro del disco), o null. */
 export function calibracion(anotaciones) {
   const c = [...anotaciones].reverse().find((a) => a.plantilla === 'calibracion' && a.puntos?.length >= 2);
@@ -225,7 +240,9 @@ export function analizarBarra(doc) {
   // Posición a lo largo de la dirección del esfuerzo: crece durante la fase concéntrica.
   // (En la imagen, la y crece hacia abajo y la x hacia la derecha.)
   const proyectar = { arriba: (p) => -p[1], abajo: (p) => p[1], derecha: (p) => p[0], izquierda: (p) => -p[0] }[barra.direccion] || ((p) => -p[1]);
-  const yArriba = tr.puntos.map(proyectar);
+  // Se quitan los saltos sueltos (uno o dos fotogramas en que el seguimiento se despista, p. ej. por el
+  // desenfoque de un tirón rápido). Los movimientos de verdad no se tocan.
+  const yArriba = quitarSaltos(tr.puntos.map(proyectar));
   const cal = calibracion(doc.anotaciones || []);
   const mPorPx = cal ? barra.refCm / 100 / cal.px : null;
 
@@ -280,7 +297,7 @@ export function analizarBarra(doc) {
     // se suma medio intervalo por cada lado para no recortar la subida.
     const medio = (i) => (i > 0 && i < t.length ? (t[i] - t[i - 1]) / 2 : 0);
     const dur = t[fin] - t[ini] + (ini > a.i ? medio(ini) : 0) + (fin < b.i ? medio(fin + 1) : 0);
-    if (dur <= 0) continue;
+    if (dur < 0.15) continue; // ninguna repetición con carga dura menos de 0,15 s: es un salto del seguimiento
     fases.push({ ini, fin, amp: yArriba[fin] - yArriba[ini], dur, pico: v[ip] });
   }
   if (!fases.length) return { reps: [], unidad: mPorPx ? 'm/s' : null, perdida: null, incluidas: 0, calibrada: !!cal };
