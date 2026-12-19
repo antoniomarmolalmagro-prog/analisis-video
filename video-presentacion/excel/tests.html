@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Evaluación corredor híbrido · Cliente Ejemplo</title>
+<style>
+  :root { --navy:#050A3A; --blue:#011CF0; --lav:#E7ECFF; --num:#8FA7FF; --ex:#1155CC; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family: Roboto, Inter, Arial, sans-serif; background:#f8f9fa; color:#202124; width:1500px; }
+  .top { background:#fff; border-bottom:1px solid #dadce0; padding:10px 16px 6px; display:flex; align-items:center; gap:14px; }
+  .logo { width:30px; height:40px; background:#0f9d58; border-radius:3px; position:relative; }
+  .logo:after { content:""; position:absolute; left:7px; top:12px; width:16px; height:18px; border:2px solid #fff; border-radius:1px;
+    background: linear-gradient(#fff,#fff) 0 7px/100% 2px no-repeat, linear-gradient(#fff,#fff) 6px 0/2px 100% no-repeat; }
+  .title { font-size:19px; }
+  .menu { font-size:14px; color:#444; margin-top:3px; display:flex; gap:14px; }
+  .share { margin-left:auto; background:#c2e7ff; border-radius:20px; padding:9px 20px; font-size:14px; font-weight:500; }
+  .fx { background:#fff; border-bottom:1px solid #dadce0; padding:6px 16px; font-size:13px; color:#555; display:flex; gap:12px; }
+  .fx b { color:#777; font-weight:400; border-right:1px solid #ddd; padding-right:12px; }
+  .grid { background:#fff; padding:14px 0 30px 10px; min-height:760px; }
+  table { border-collapse:collapse; font-size:13px; }
+  td { height:27px; padding:0 6px; white-space:nowrap; }
+  .h { background:var(--navy); color:#fff; font-weight:700; text-align:center; }
+  .hb { background:var(--blue); color:#fff; font-weight:700; text-align:center; }
+  .band td { background:var(--lav); height:14px; }
+  .n { background:var(--navy); color:var(--num); font-weight:700; text-align:center; width:32px; }
+  .ex { color:var(--ex); width:520px; overflow:hidden; text-overflow:ellipsis; max-width:520px; border-bottom:1px solid #e8eaf6; }
+  .v { text-align:center; width:56px; border-bottom:1px solid #e8eaf6; }
+  .rir { text-align:center; width:56px; font-weight:700; border-bottom:1px solid #e8eaf6; }
+  .r0 { background:#ffd9d6; } .r1 { background:#ffeec2; } .r2 { background:#d8f3dc; } .r3 { background:#cfe8ff; }
+  .big { font-size:22px; letter-spacing:6px; color:var(--navy); font-weight:700; padding:6px 0 12px 44px; }
+  .tabs { position:fixed; bottom:0; left:0; right:0; background:#f1f3f4; border-top:1px solid #dadce0; display:flex; gap:2px; padding:0 12px; font-size:13px; }
+  .tabs div { padding:9px 16px; color:#444; }
+  .tabs .on { background:#fff; color:#0b57d0; font-weight:500; border-bottom:3px solid #0b57d0; }
+  .card { border:1px solid #dfe3f5; border-radius:6px; padding:0; margin:10px 40px; }
+  .sec { background:var(--navy); color:#fff; font-weight:700; padding:8px 12px; font-size:14px; }
+  .sub { background:var(--blue); color:#fff; font-weight:700; padding:6px 12px; font-size:13px; }
+  .txt { padding:10px 12px; font-size:14px; line-height:1.5; }
+  .row { display:flex; gap:20px; margin:0 40px; }
+  .kpi td { border-bottom:1px solid #e8eaf6; height:30px; }
+  .up { color:#137333; font-weight:700; } .dn { color:#c5221f; font-weight:700; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:10px; font-weight:700; font-size:12px; }
+
+  .t td { border:1px solid #e3e3e3; height:30px; font-size:13.5px; }
+  .hn td { background:#1F3863; color:#fff; font-weight:700; text-align:center; }
+  .he td.e { background:#D9E1F2; font-weight:700; text-align:center; }
+  .sec td { color:#fff; font-weight:700; padding-left:10px; }
+  .ok { background:#d9ead3; color:#137333; font-weight:600; text-align:center; }
+  .ko { background:#f4cccc; color:#a50e0e; font-weight:600; text-align:center; }
+  .gr { color:#008000; text-align:center; font-weight:600; }
+  .as { background:#ececec; text-align:center; color:#555; }
+  .c { text-align:center; }
+  .ttl { font-weight:700; font-size:16px; padding:4px 6px 10px; }
+  .cli { color:#008000; font-weight:700; }
+  .z td { border:1px solid #e3e3e3; height:32px; font-size:14px; padding:0 10px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo"></div>
+  <div><div class="title">Evaluación corredor híbrido (fuerza y carrera)</div>
+    <div class="menu"><span>Archivo</span><span>Editar</span><span>Ver</span><span>Insertar</span><span>Formato</span><span>Datos</span><span>Herramientas</span><span>Extensiones</span><span>Ayuda</span></div></div>
+  <div class="share">Compartir</div>
+</div>
+<div class="fx"><b>G8</b><span>=Resistencia!C8</span></div>
+<div class="grid" id="grid"></div>
+<div class="tabs" id="tabs"></div>
+<script>
+// Datos INVENTADOS (Cliente Ejemplo). Estructura copiada de la hoja de tests de Antonio.
+const TABS = ['Entrevista','Tests','Resistencia','Zonas','Instrucciones tests','Tests atleta'];
+const Q = new URLSearchParams(location.search); const tab = Q.get('tab') || 'Tests'; const compact = Q.has('compact');
+if (compact) document.head.insertAdjacentHTML('beforeend','<style>.t tr:not(.he) td:nth-child(3),.t tr:not(.he) td:nth-child(4),.t tr:not(.he) td:nth-child(5){display:none} .t td{font-size:16px;height:34px}</style>');
+document.getElementById('tabs').innerHTML = TABS.map(t => `<div class="${t===tab?'on':''}">${t}</div>`).join('');
+const g = document.getElementById('grid');
+// [nº, test, unidad, deseable, mínimo, E1 [izq/valor, der], E2 [izq/valor, der], tipo] tipo: g=resistencia(verde), n=número mayor mejor, l=menor mejor, y=Sí/No, b=Bien/Regular/Mal
+const SEC = [
+ ['RESISTENCIA','#C00000',[
+  [1,'Test VAM (6 minutos): VAM','km/h','Para comparar','',['15,2'],['15,8'],'g'],
+  [2,"Test 30': ritmo de umbral",'min/km','Para comparar','',['4:32'],['4:21'],'g'],
+  [3,"Test 30': FC de umbral",'ppm','Para comparar','',['168'],['167'],'g'],
+  [4,'Test de deriva cardíaca','%','Menos del 5 %','5',['6,8'],['4,1'],'l'],
+ ]],
+ ['MOVILIDAD Y CONTROL','#2D75B6',[
+  [5,'Rodilla a la pared (tobillo)','cm','10–12 cm o más; menos de 2 cm de diferencia','10',['8','11'],['10,5','11,5'],'n'],
+  [6,'Test de Thomas (muslo horizontal o por debajo)','Sí / No','Sí','',['No'],['Sí'],'y'],
+  [7,'Elevación de la pierna estirada','grados','70–80°','70',['65','70'],['72','74'],'n'],
+  [8,'Test 90-90: sentado recto, sin manos y con las rodillas en el suelo','Sí / No','Sí','',['No'],['Sí'],'y'],
+  [9,'Test 90-90: separación de las rodillas al suelo (cm)','cm','0 cm (las dos rodillas tocan)','0',['8'],['3'],'l0'],
+  [10,'Bajar de un escalón a una pierna','Bien / Regular / Mal','Bien: rodilla alineada y pelvis estable','',['Regular'],['Bien'],'b'],
+ ]],
+ ['FUERZA Y CONTROL','#548235',[
+  [11,'Subir talones a una pierna (gemelo)','repeticiones','25 o más','25',['18','22'],['24','26'],'n'],
+  [12,'Puente de glúteo a una pierna','repeticiones','20–25 o más','20',['15','19'],['21','22'],'n'],
+  [13,'Plancha lateral','segundos','60 s o más','60',['42','48'],['58','63'],'n'],
+ ]],
+];
+const num = v => parseFloat(String(v).replace(',','.'));
+function cell(v, tipo, min){
+  if (v===undefined) return '<td></td>';
+  if (tipo==='g') return `<td class="gr">${v}</td>`;
+  let ok;
+  if (tipo==='n') ok = num(v) >= num(min);
+  else if (tipo==='l') ok = num(v) < num(min);
+  else if (tipo==='l0') ok = num(v) <= 2;
+  else if (tipo==='y') ok = v==='Sí';
+  else ok = v==='Bien';
+  return `<td class="${ok?'ok':'ko'}">${v}</td>`;
+}
+function asim(e){ if (e.length<2) return '<td class="as"></td>'; const a=Math.abs(num(e[0])-num(e[1])), m=Math.max(num(e[0]),num(e[1]));
+  return `<td class="as">${Math.round(a/m*100)} %</td>`; }
+if (tab==='Tests') {
+  let h = `<div class="ttl">Tests físicos: registro por bloques</div>
+  <table class="t" style="margin-bottom:10px"><tr><td style="border:0"><b>Cliente:</b></td><td class="cli" style="border:0;width:300px">Cliente Ejemplo</td></tr></table>
+  <table class="t">${compact?'<colgroup><col width=44><col width=520><col width=100><col width=100><col width=100><col width=100><col width=100><col width=100></colgroup>':'<colgroup><col width=44><col width=430><col width=110><col width=300><col width=70><col width=82><col width=82><col width=82><col width=82><col width=82><col width=82></colgroup>'}
+  <tr class="he"><td colspan=${compact?2:5} style="border:0"></td><td class="e" colspan=3>Evaluación 1 · 15/09</td><td class="e" colspan=3>Evaluación 2 · 10/11</td></tr>
+  <tr class="hn"><td>Nº</td><td>Test</td><td>Unidad</td><td>Lo deseable</td><td>Mínimo</td><td>Izq / Valor</td><td>Der</td><td>Asimetría</td><td>Izq / Valor</td><td>Der</td><td>Asimetría</td></tr>`;
+  for (const [name,col,rows] of SEC) {
+    h += `<tr class="sec"><td colspan=${compact?8:11} style="background:${col}">${name}</td></tr>`;
+    for (const [n,t,u,d,m,e1,e2,tp] of rows)
+      h += `<tr><td class="c">${n}</td><td>${t}</td><td class="c">${u}</td><td>${d}</td><td class="c">${m}</td>${cell(e1[0],tp,m)}${cell(e1[1],tp,m)}${asim(e1)}${cell(e2[0],tp,m)}${cell(e2[1],tp,m)}${asim(e2)}</tr>`;
+  }
+  h += `</table><div style="font-size:12.5px;color:#666;padding:10px 4px">Verde = alcanza el mínimo · Rojo = a trabajar en el bloque. Los resultados de resistencia vienen de la pestaña Resistencia.</div>`;
+  g.innerHTML = h;
+} else if (tab==='Zonas') {
+  const Z=[['Z1','Recuperación','< 85 %','—','142','más lento','5:35','Rodajes suaves'],
+   ['Z2','Aeróbico','85–89 %','143','149','5:30','5:05','Tirada larga (techo: test de deriva)'],
+   ['Z3','Tempo','90–94 %','150','157','5:00','4:45','Evitar salvo que esté pautada'],
+   ['Z4','Umbral','95–99 %','158','166','4:40','4:24','Día de calidad'],
+   ['Z5','VO₂máx','≥ 100 %','167','máx.','4:21','más rápido','Día de calidad: series cortas']];
+  const ZC=['#e8f0fe','#d9ead3','#fff2cc','#fce5cd','#f4cccc'];
+  const V=[['80%','12,6','4:45','Rodaje rápido / tempo suave'],['85%','13,4','4:28','Tempo'],['90%','14,2','4:13','Series largas (4–8 min)'],['95%','15,0','4:00','Series largas (3–5 min)'],['100%','15,8','3:48','Series de 2–4 min'],['105%','16,6','3:37','Series cortas (1–2 min)'],['110%','17,4','3:27','Series muy cortas (30–60 s)']];
+  g.innerHTML = `<div class="ttl">Zonas de entrenamiento</div>
+  <table class="z" style="margin-bottom:14px"><tr><td>Evaluación usada</td><td class="c"><b>2</b></td><td>FC de umbral</td><td class="gr">167 ppm</td><td>Ritmo de umbral</td><td class="gr">4:21 min/km</td><td>VAM</td><td class="gr">15,8 km/h</td></tr></table>
+  <div style="font-weight:700;padding:4px 6px 8px">Zonas de FC y ritmo (a partir del test de 30')</div>
+  <table class="z" style="margin-bottom:18px"><tr class="hn"><td>Zona</td><td>Nombre</td><td>% FC umbral</td><td>FC desde</td><td>FC hasta</td><td>Ritmo desde</td><td>Ritmo hasta</td><td>Uso en su semana</td></tr>
+  ${Z.map((r,i)=>`<tr>${r.map((v,j)=>`<td class="${j<2?'':'c'}" style="${j<2?`background:${ZC[i]};font-weight:600`:''}">${v}</td>`).join('')}</tr>`).join('')}</table>
+  <div style="font-weight:700;padding:4px 6px 8px">Ritmos según la VAM (para pautar series)</div>
+  <table class="z"><tr class="hn"><td>% VAM</td><td>Velocidad (km/h)</td><td>Ritmo (min/km)</td><td>Uso orientativo</td></tr>
+  ${V.map(r=>`<tr>${r.map((v,j)=>`<td class="${j<3?'c':''}">${v}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+</script>
+</body></html>

@@ -103,10 +103,10 @@ S(5.5, `
 S(7, `
   ${head('EL MÉTODO', 'Cinco piezas<br><span class="box">que encajan</span>')}
   <div class="steps" style="top:540px">
-    <div class="s" id="s0"><div class="n">0</div><div class="x">Te conozco<small>Evaluación inicial completa</small></div></div>
+    <div class="s" id="s0"><div class="n">0</div><div class="x">Te conozco<small>Cuestionario y tests físicos</small></div></div>
     <div class="s" id="s1"><div class="n">1</div><div class="x">Planifico tu bloque<small>En una hoja de seguimiento propia</small></div></div>
     <div class="s" id="s2"><div class="n">2</div><div class="x">Registras cada serie<small>Desde el móvil, en el gimnasio</small></div></div>
-    <div class="s" id="s3"><div class="n">3</div><div class="x">Analizo tu técnica<small>En fuerza y en carrera, con vídeo</small></div></div>
+    <div class="s" id="s3"><div class="n">3</div><div class="x">Reviso tus vídeos<small>Técnica y RIR, en fuerza y en carrera</small></div></div>
     <div class="s" id="s4"><div class="n">4</div><div class="x">Revisamos y ajusto<small>Cada semana, con datos</small></div></div>
   </div>`,
   (t,$)=>{ headAnim(t,$,6.8); for (let i=0;i<=4;i++) inout($('s'+i),t,0.9+i*0.6,6.8,0.45,40); });
@@ -128,6 +128,22 @@ S(12.6, `
     $('fm').style.transform = `translateY(${-y*524/788}px)`;
     const h = clamp((t-1.4)/0.35); $('hl').style.opacity = h; $('hl').style.transform = `scale(${1.08-0.08*ease(h)})`;
     $('ft').style.opacity = Math.min(clamp((t-1.6)/0.3), clamp((12.4-t)/0.25)); });
+
+const TK = [[0.8,[10,200,2370,1420]],[1.8,[10,200,2370,1420]],[2.8,[10,560,1500,880]],[4.4,[10,560,1500,880]],[5.4,[10,820,2370,820]]];
+const TZ = [[6.6,[10,200,1840,1250]],[7.4,[10,200,1840,1250]],[8.3,[10,390,1840,450]]];
+// 1c. Evaluación física: tests de resistencia, movilidad y fuerza (datos inventados)
+S(10, `
+  ${head('PASO 0 · EVALUACIÓN FÍSICA', 'Y te<br><span class="box">evalúo</span>')}
+  <div class="win" id="w" style="top:540px"><div class="bar"><span class="dot"></span>Evaluación física · Tests y zonas</div>
+    <div class="crop" id="cb"><img id="im" src="${IMG}tests_resultados.png" width="3000" height="1800">
+      <img id="im2" src="${IMG}tests_zonas.png" width="3000" height="1800" style="opacity:0"></div></div>
+  <div class="call" id="cl" style="top:1420px"><div>Tests de carrera</div><div>Movilidad</div><div>Fuerza</div></div>
+  <div class="tag" id="tz" style="top:1420px;opacity:0">Tus zonas y ritmos, calculados</div>`,
+  (t,$,r)=>{ headAnim(t,$,9.8); inout($('w'),t,0.5,9.8,0.5,80);
+    const z = clamp((t-6.5)/0.25); $('im2').style.opacity = z; $('im').style.opacity = 1-z;
+    if (z>0) cropKF($('im2'),$('cb'),t,TZ); else cropKF($('im'),$('cb'),t,TK);
+    [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,1.8+i*0.8,6.4,0.35,30));
+    $('tz').style.opacity = Math.min(clamp((t-6.8)/0.3), clamp((9.8-t)/0.25)); });
 
 // 3. Planificación: control semanal
 S(8, `
@@ -201,7 +217,7 @@ const SHOTS = [  // [archivo, ancho, alto, recorte inicial, recorte final, etiqu
 ];
 const SH = 1.9, SH0 = 0.9;
 S(SH0 + SHOTS.length*SH + 0.4, `
-  ${head('PASO 3 · ANÁLISIS EN VÍDEO', 'Analizo<br><span class="box">cada detalle</span>')}
+  ${head('PASO 3 · ANÁLISIS EN VÍDEO', 'Reviso tu técnica<br><span class="box">y tu RIR</span>')}
   <div class="win" id="w" style="top:540px"><div class="bar"><span class="dot" style="background:#0A1EDC"></span>Mi app de análisis de vídeo</div>
     <div class="crop" style="height:756px;background:#fff">${SHOTS.map((x,i)=>`<img class="sh" id="sh${i}" src="${AP}${x[0]}" width="${x[1]}" height="${x[2]}" style="opacity:0">`).join('')}</div></div>
   ${SHOTS.map((x,i)=>`<div class="tag" id="lb${i}" style="top:1400px;opacity:0">${x[5]}</div>`).join('')}`,
@@ -216,10 +232,10 @@ S(SH0 + SHOTS.length*SH + 0.4, `
 // 6. Fuerza: pérdida de velocidad y RIR
 const SF = [['f1',240],['f2',90],['f3',90]];
 S(14, `
-  ${head('PASO 3 · TÉCNICA Y RIR', 'Tu RIR,<br><span class="box">medido</span>')}
+  ${head('PASO 3 · TÉCNICA Y RIR', 'Tu técnica<br><span class="box">y tu RIR</span>')}
   ${clipHTML(SF, 440)}
-  <div class="tag" id="tg" style="top:1640px">Pérdida de velocidad → RIR</div>`,
-  (t,$)=>{ headAnim(t,$,13.8); inout($('w'),t,0.5,13.8,0.5,100); inout($('tg'),t,2.0,13.8,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SF); });
+  <div class="tag" id="tg" style="top:1640px">Técnica: cómo se mueve la barra</div><div class="tag" id="tg2" style="top:1640px;opacity:0">Pérdida de velocidad → RIR real</div>`,
+  (t,$)=>{ headAnim(t,$,13.8); inout($('w'),t,0.5,13.8,0.5,100); inout($('tg'),t,1.4,6.6,0.4,30); inout($('tg2'),t,6.8,13.8,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SF); });
 
 // 6b. Carrera: análisis de la pisada
 const SC = [['c1',150],['c2',90],['c3',90],['c4',75]];
