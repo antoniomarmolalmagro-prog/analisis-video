@@ -103,11 +103,11 @@ S(5.5, `
 S(7, `
   ${head('EL MÉTODO', 'Cinco piezas<br><span class="box">que encajan</span>')}
   <div class="steps" style="top:540px">
-    <div class="s" id="s0"><div class="n">0</div><div class="x">Te conozco<small>Cuestionario y tests físicos</small></div></div>
-    <div class="s" id="s1"><div class="n">1</div><div class="x">Planifico tu bloque<small>En una hoja de seguimiento propia</small></div></div>
-    <div class="s" id="s2"><div class="n">2</div><div class="x">Registras cada serie<small>Desde el móvil, en el gimnasio</small></div></div>
-    <div class="s" id="s3"><div class="n">3</div><div class="x">Reviso tus vídeos<small>Técnica y RIR, en fuerza y en carrera</small></div></div>
-    <div class="s" id="s4"><div class="n">4</div><div class="x">Revisamos y ajusto<small>Cada semana, con datos</small></div></div>
+    <div class="s" id="s0"><div class="n">1</div><div class="x">Te conozco<small>Cuestionario y tests físicos</small></div></div>
+    <div class="s" id="s1"><div class="n">2</div><div class="x">Planifico tu bloque<small>En una hoja de seguimiento propia</small></div></div>
+    <div class="s" id="s2"><div class="n">3</div><div class="x">Registras cada serie<small>Desde el móvil, en el gimnasio</small></div></div>
+    <div class="s" id="s3"><div class="n">4</div><div class="x">Reviso tus vídeos<small>Técnica y RIR, en fuerza y en carrera</small></div></div>
+    <div class="s" id="s4"><div class="n">5</div><div class="x">Revisamos y ajusto<small>Cada semana, con datos</small></div></div>
   </div>`,
   (t,$)=>{ headAnim(t,$,6.8); for (let i=0;i<=4;i++) inout($('s'+i),t,0.9+i*0.6,6.8,0.45,40); });
 
@@ -115,7 +115,7 @@ S(7, `
 // Se resaltan los apartados de la portada y luego se recorre todo el formulario sin rotular preguntas sueltas.
 const FK = [[0,0],[3.4,0],[11.4,6268]];   // [s, scroll en px de la captura (788 de ancho)]
 S(12.6, `
-  ${head('PASO 0 · EVALUACIÓN INICIAL', 'Primero,<br><span class="box">te conozco</span>')}
+  ${head('PASO 1 · EVALUACIÓN INICIAL', 'Primero,<br><span class="box">te conozco</span>')}
   <div class="phone" id="w" style="top:470px"><div class="scr" style="height:${Math.round(844*524/390)}px;background:rgb(234,246,247)">
     <div id="fm" style="position:absolute;left:0;top:0;width:524px">
       <img src="../capturas/formulario_real.png" style="display:block;width:524px">
@@ -133,7 +133,7 @@ const TK = [[0.8,[10,200,2370,1420]],[1.8,[10,200,2370,1420]],[2.8,[10,560,1500,
 const TZ = [[6.6,[10,200,1840,1250]],[7.4,[10,200,1840,1250]],[8.3,[10,390,1840,450]]];
 // 1c. Evaluación física: tests de resistencia, movilidad y fuerza (datos inventados)
 S(10, `
-  ${head('PASO 0 · EVALUACIÓN FÍSICA', 'Y te<br><span class="box">evalúo</span>')}
+  ${head('PASO 1 · EVALUACIÓN FÍSICA', 'Y te<br><span class="box">evalúo</span>')}
   <div class="win" id="w" style="top:540px"><div class="bar"><span class="dot"></span>Evaluación física · Tests y zonas</div>
     <div class="crop" id="cb"><img id="im" src="${IMG}tests_resultados.png" width="3000" height="1800">
       <img id="im2" src="${IMG}tests_zonas.png" width="3000" height="1800" style="opacity:0"></div></div>
@@ -147,7 +147,7 @@ S(10, `
 
 // 3. Planificación: control semanal
 S(8, `
-  ${head('PASO 1 · PLANIFICACIÓN', 'Un bloque<br><span class="box">pensado para ti</span>')}
+  ${head('PASO 2 · PLANIFICACIÓN', 'Un bloque<br><span class="box">pensado para ti</span>')}
   <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Hoja de seguimiento · Control semanal</div>
     <div class="crop" id="cb"><img id="im" src="${IMG}excel_control.png" width="3000" height="1800"></div></div>
   <div class="call" id="cl" style="top:1350px"><div>Objetivo del bloque</div><div>Progresión según tu nivel y objetivo</div><div>Tareas cada semana</div></div>`,
@@ -155,9 +155,21 @@ S(8, `
     cropKF($('im'),$('cb'),t,[[1.6,[70,180,2860,1050]],[3.0,[90,300,1000,560]],[5.2,[90,300,1000,560]],[6.6,[90,560,1300,700]]]);
     [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,3.0+i*0.9,7.8,0.4,30)); });
 
+// 3b. Índice de Hipertrofia: estímulo muscular (IEM) y estrés articular (IEA), datos inventados
+const IHK = [[0.8,[20,190,1520,1000]],[3.4,[20,190,1520,1000]],[4.4,[1570,190,1480,1000]],[7.8,[1570,190,1480,1000]]];
+S(8, `
+  ${head('PASO 2 · PLANIFICACIÓN', 'Cada ejercicio,<br><span class="box">medido</span>')}
+  <div class="win" id="w" style="top:540px"><div class="bar"><span class="dot"></span>Índice de Hipertrofia · Gestión semanal</div>
+    <div class="crop" id="cb"><img id="im" src="${IMG}ih_gestion.png" width="3600" height="1800"></div></div>
+  <div class="tag" id="ta" style="top:1500px;opacity:0">Índice de estímulo muscular</div>
+  <div class="tag" id="tb" style="top:1500px;opacity:0">Índice de estrés articular</div>`,
+  (t,$)=>{ headAnim(t,$,7.8); inout($('w'),t,0.5,7.8,0.5,80); cropKF($('im'),$('cb'),t,IHK);
+    $('ta').style.opacity = Math.min(clamp((t-1.0)/0.3), clamp((3.6-t)/0.25));
+    $('tb').style.opacity = Math.min(clamp((t-4.2)/0.3), clamp((7.8-t)/0.25)); });
+
 // 4. Registro semanal en la hoja
 S(7.5, `
-  ${head('PASO 1 · PLANIFICACIÓN', 'Cada serie,<br><span class="box">con su RIR</span>')}
+  ${head('PASO 2 · PLANIFICACIÓN', 'Cada serie,<br><span class="box">con su RIR</span>')}
   <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Hoja de seguimiento · Semana 3</div>
     <div class="crop" id="cb"><img id="im" src="${IMG}excel_registro.png" width="3000" height="1800"></div></div>
   <div class="call" id="cl" style="top:1350px"><div>Reps y kilos</div><div>Repeticiones en reserva</div><div>Sé cuándo subir peso</div></div>`,
@@ -181,7 +193,7 @@ const TAP1 = [[1.15,195,342],[2.55,195,520],[5.05,117,422],[5.5,216,422],[5.95,3
 const phoneHTML = (seq, top) => `<div class="phone" id="w" style="top:${top}px"><div class="scr" style="height:${Math.round(844*PS)}px">
    ${seq.map(([,f])=>`<img class="fr" src="${G}${f}.png">`).join('')}<div class="tap"></div></div></div>`;
 S(12, `
-  ${head('PASO 2 · EN EL GIMNASIO', 'Apuntas<br><span class="box">desde el móvil</span>')}
+  ${head('PASO 3 · EN EL GIMNASIO', 'Apuntas<br><span class="box">desde el móvil</span>')}
   ${phoneHTML(GYM1, 470)}`,
   (t,$,r)=>{ headAnim(t,$,11.8); inout($('w'),t,0.5,11.8,0.5,100); phoneSeq(r, t-0.9, GYM1, TAP1); });
 
@@ -189,7 +201,7 @@ S(12, `
 const GYM2 = [[0,'15_feedback'],[1.35,'16_fb_sueno'],[2.15,'17_fb_energia'],[2.95,'18_fb_cuerpo']];
 const TAP2 = [[1.2,262,337],[2.0,262,439],[2.8,330,559]];
 S(6.5, `
-  ${head('PASO 2 · EN EL GIMNASIO', 'Y me cuentas<br><span class="box">cómo estás</span>')}
+  ${head('PASO 3 · EN EL GIMNASIO', 'Y me cuentas<br><span class="box">cómo estás</span>')}
   ${phoneHTML(GYM2, 470)}`,
   (t,$,r)=>{ headAnim(t,$,6.3); inout($('w'),t,0.3,6.3,0.4,60); phoneSeq(r, t-0.5, GYM2, TAP2); });
 
@@ -217,7 +229,7 @@ const SHOTS = [  // [archivo, ancho, alto, recorte inicial, recorte final, etiqu
 ];
 const SH = 1.9, SH0 = 0.9;
 S(SH0 + SHOTS.length*SH + 0.4, `
-  ${head('PASO 3 · ANÁLISIS EN VÍDEO', 'Reviso tu técnica<br><span class="box">y tu RIR</span>')}
+  ${head('PASO 4 · ANÁLISIS EN VÍDEO', 'Reviso tu técnica<br><span class="box">y tu RIR</span>')}
   <div class="win" id="w" style="top:540px"><div class="bar"><span class="dot" style="background:#0A1EDC"></span>Mi app de análisis de vídeo</div>
     <div class="crop" style="height:756px;background:#fff">${SHOTS.map((x,i)=>`<img class="sh" id="sh${i}" src="${AP}${x[0]}" width="${x[1]}" height="${x[2]}" style="opacity:0">`).join('')}</div></div>
   ${SHOTS.map((x,i)=>`<div class="tag" id="lb${i}" style="top:1400px;opacity:0">${x[5]}</div>`).join('')}`,
@@ -232,7 +244,7 @@ S(SH0 + SHOTS.length*SH + 0.4, `
 // 6. Fuerza: pérdida de velocidad y RIR
 const SF = [['f1',240],['f2',45],['f3',60]];
 S(12.5, `
-  ${head('PASO 3 · TÉCNICA Y RIR', 'Tu técnica<br><span class="box">y tu RIR</span>')}
+  ${head('PASO 4 · TÉCNICA Y RIR', 'Tu técnica<br><span class="box">y tu RIR</span>')}
   ${clipHTML(SF, 440)}
   <div class="tag" id="tg" style="top:1640px">Técnica: cómo se mueve la barra</div><div class="tag" id="tg2" style="top:1640px;opacity:0">Pérdida de velocidad → RIR real</div>`,
   (t,$)=>{ headAnim(t,$,12.3); inout($('w'),t,0.5,12.3,0.5,100); inout($('tg'),t,1.4,6.6,0.4,30); inout($('tg2'),t,6.8,12.3,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SF); });
@@ -240,14 +252,14 @@ S(12.5, `
 // 6b. Carrera: análisis de la pisada
 const SC = [['c1',150],['c2',60],['c3',60],['c4',60]];
 S(12, `
-  ${head('PASO 3 · TÉCNICA Y CARRERA', 'Y tu forma<br><span class="box">de correr</span>')}
+  ${head('PASO 4 · TÉCNICA Y CARRERA', 'Y tu forma<br><span class="box">de correr</span>')}
   ${clipHTML(SC, 440)}
   <div class="tag" id="tg" style="top:1640px">Cadencia · apoyo · tibia · rodilla</div>`,
   (t,$)=>{ headAnim(t,$,11.8); inout($('w'),t,0.5,11.8,0.5,100); inout($('tg'),t,2.0,11.8,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SC); });
 
 // 7. Revisión semanal
 S(8, `
-  ${head('PASO 4 · REVISIÓN SEMANAL', 'Decido<br><span class="box">con datos</span>')}
+  ${head('PASO 5 · REVISIÓN SEMANAL', 'Decido<br><span class="box">con datos</span>')}
   <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Hoja de seguimiento · Revisión semanal</div>
     <div class="crop" id="cb"><img id="im" src="${IMG}excel_revision.png" width="3000" height="1800"></div></div>
   <div class="call" id="cl" style="top:1350px"><div>Sueño, energía y estrés</div><div>Rendimiento real</div><div>Lo que tú me cuentas</div></div>`,
@@ -257,7 +269,7 @@ S(8, `
 
 // 8. Tendencias
 S(6.5, `
-  ${head('PASO 4 · REVISIÓN SEMANAL', 'Ves cómo<br><span class="box">progresas</span>')}
+  ${head('PASO 5 · REVISIÓN SEMANAL', 'Ves cómo<br><span class="box">progresas</span>')}
   <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Hoja de seguimiento · Panel de tendencias</div>
     <div class="crop" id="cb"><img id="im" src="${IMG}excel_tendencias.png" width="3000" height="1800"></div></div>
   <div class="call" id="cl" style="top:1350px"><div>Fuerza estimada</div><div>Semana a semana</div></div>`,
@@ -277,7 +289,7 @@ S(7.5, `
 
 // ---------- ritmo: duración final de cada escena (máx. 90 s en total) ----------
 // Cada escena se diseña en su tiempo original y aquí se acelera para que dure lo indicado.
-const PACE = [4, 6, 8, 7, 6, 5.5, 8, 4.5, 8.5, 10.8, 9.6, 5.5, 4.5, 6];
+const PACE = [3.5, 5.5, 7, 6.5, 6, 6.5, 5.5, 7, 4.5, 7.5, 10.8, 9.6, 5, 4.5, 5.5];
 SCENES.forEach((s,i) => { const k = s.dur / PACE[i]; const u = s.update; s.dur = PACE[i]; s.update = (t,$,r) => u(t*k,$,r); });
 
 // ---------- motor ----------
