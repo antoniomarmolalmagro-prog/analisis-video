@@ -230,20 +230,20 @@ S(SH0 + SHOTS.length*SH + 0.4, `
       const sc = 960 / r[2]; im.style.transform = `translate(${-r[0]*sc}px, ${-r[1]*sc}px) scale(${sc})`; }); });
 
 // 6. Fuerza: pérdida de velocidad y RIR
-const SF = [['f1',240],['f2',90],['f3',90]];
-S(14, `
+const SF = [['f1',240],['f2',45],['f3',60]];
+S(12.5, `
   ${head('PASO 3 · TÉCNICA Y RIR', 'Tu técnica<br><span class="box">y tu RIR</span>')}
   ${clipHTML(SF, 440)}
   <div class="tag" id="tg" style="top:1640px">Técnica: cómo se mueve la barra</div><div class="tag" id="tg2" style="top:1640px;opacity:0">Pérdida de velocidad → RIR real</div>`,
-  (t,$)=>{ headAnim(t,$,13.8); inout($('w'),t,0.5,13.8,0.5,100); inout($('tg'),t,1.4,6.6,0.4,30); inout($('tg2'),t,6.8,13.8,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SF); });
+  (t,$)=>{ headAnim(t,$,12.3); inout($('w'),t,0.5,12.3,0.5,100); inout($('tg'),t,1.4,6.6,0.4,30); inout($('tg2'),t,6.8,12.3,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SF); });
 
 // 6b. Carrera: análisis de la pisada
-const SC = [['c1',150],['c2',90],['c3',90],['c4',75]];
-S(12.5, `
+const SC = [['c1',150],['c2',60],['c3',60],['c4',60]];
+S(12, `
   ${head('PASO 3 · TÉCNICA Y CARRERA', 'Y tu forma<br><span class="box">de correr</span>')}
   ${clipHTML(SC, 440)}
   <div class="tag" id="tg" style="top:1640px">Cadencia · apoyo · tibia · rodilla</div>`,
-  (t,$)=>{ headAnim(t,$,12.3); inout($('w'),t,0.5,12.3,0.5,100); inout($('tg'),t,2.0,12.3,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SC); });
+  (t,$)=>{ headAnim(t,$,11.8); inout($('w'),t,0.5,11.8,0.5,100); inout($('tg'),t,2.0,11.8,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SC); });
 
 // 7. Revisión semanal
 S(8, `
@@ -274,6 +274,11 @@ S(7.5, `
   <div class="mail" id="ml" style="top:1280px">antoniomarmolalmagro@gmail.com</div>`,
   (t,$)=>{ const k=easeOut(t/0.8); $('lg').style.transform=`scale(${0.6+0.4*k})`; $('lg').style.opacity=k;
     inout($('tt'),t,0.3,99); inout($('sb'),t,0.9,99); inout($('k'),t,1.6,99); inout($('ml'),t,1.8,99); });
+
+// ---------- ritmo: duración final de cada escena (máx. 90 s en total) ----------
+// Cada escena se diseña en su tiempo original y aquí se acelera para que dure lo indicado.
+const PACE = [4, 6, 8, 7, 6, 5.5, 8, 4.5, 8.5, 10.8, 9.6, 5.5, 4.5, 6];
+SCENES.forEach((s,i) => { const k = s.dur / PACE[i]; const u = s.update; s.dur = PACE[i]; s.update = (t,$,r) => u(t*k,$,r); });
 
 // ---------- motor ----------
 const XF = 0.4;                       // solape entre escenas
