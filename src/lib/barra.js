@@ -291,8 +291,30 @@ export function analizarBarra(doc) {
     // se tolera si justo antes/después la barra sigue moviéndose.
     const sube = (i) => vTramo(i) > umbralV;
     let ini = ip, fin = ip;
-    while (ini > a.i && (sube(ini - 1) || (ini - 2 >= a.i && sube(ini - 2)))) ini--;
-    while (fin < b.i && (sube(fin) || (fin + 1 < b.i && sube(fin + 1)))) fin++;
+    // Punto de estancamiento: en una repetición dura la barra puede casi pararse un momento
+    // a mitad de recorrido y luego seguir subiendo. Si falta todavía un buen trozo de subida
+    // (más del 10 %), una pausa de hasta 0,4 s no corta la repetición. Si en la pausa la barra
+    // vuelve a bajar (más del 1 %), no es un estancamiento: es otro movimiento (p. ej. recolocarla).
+    const hueco = Math.max(2, Math.round(0.4 / dt));
+    const quedaAbajo = (i) => yArriba[i] - yArriba[a.i] > 0.1 * amp;
+    const quedaArriba = (i) => yArriba[b.i] - yArriba[i] > 0.1 * amp;
+    const baja = (i, j) => yArriba[i] - Math.min(...yArriba.slice(Math.min(i, j), Math.max(i, j) + 1)) > 0.01 * amp;
+    for (;;) {
+      while (ini > a.i && (sube(ini - 1) || (ini - 2 >= a.i && sube(ini - 2)))) ini--;
+      if (ini <= a.i || !quedaAbajo(ini)) break;
+      let j = ini - 2;
+      while (j > a.i && ini - j <= hueco && !sube(j)) j--;
+      if (j <= a.i || ini - j > hueco || baja(ini, j)) break;
+      ini = j + 1;
+    }
+    for (;;) {
+      while (fin < b.i && (sube(fin) || (fin + 1 < b.i && sube(fin + 1)))) fin++;
+      if (fin >= b.i || !quedaArriba(fin)) break;
+      let j = fin + 1;
+      while (j < b.i && j - fin <= hueco && !sube(j)) j++;
+      if (j >= b.i || j - fin > hueco || baja(fin, j)) break;
+      fin = j;
+    }
     // El arranque real cae entre el fotograma anterior a «ini» y «ini» (y lo mismo al final):
     // se suma medio intervalo por cada lado para no recortar la subida.
     const medio = (i) => (i > 0 && i < t.length ? (t[i] - t[i - 1]) / 2 : 0);
