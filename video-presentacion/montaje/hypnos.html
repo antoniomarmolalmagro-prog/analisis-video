@@ -278,11 +278,13 @@ S(6.5, `
 S(7, `
   ${head('LA COLABORACIÓN', 'Qué gana<br><span class="box">Hypnos</span>')}
   <div class="call" id="cl" style="top:600px">
+    <div style="color:#00FED8">Un % de cada socio que entrene conmigo, cada mes</div>
     <div>Un servicio premium más para sus socios</div>
     <div>Socios que siguen entrenando aunque viajen o no puedan ir</div>
     <div>Sin coste fijo ni personal extra</div>
-    <div>Informe mensual con los resultados de sus socios</div></div>`,
-  (t,$,r)=>{ headAnim(t,$,6.8); [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,0.9+i*0.8,6.8,0.4,30)); });
+    <div>Informe mensual con los resultados de sus socios</div></div>
+  <div class="sub" id="nt" style="top:1480px;text-align:center;font-size:38px;opacity:0">Hypnos recomienda.<br><b style="color:#00FED8">Yo me encargo de todo lo demás.</b></div>`,
+  (t,$,r)=>{ headAnim(t,$,6.8); [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,0.9+i*0.7,6.8,0.4,30)); inout($('nt'),t,4.6,6.8); });
 
 // 15. Cierre: propuesta de piloto
 S(7, `
@@ -295,7 +297,7 @@ S(7, `
     inout($('tt'),t,0.3,99); inout($('sb'),t,0.9,99); inout($('k'),t,1.6,99); inout($('ml'),t,1.8,99); });
 
 // ---------- ritmo: duración final de cada escena (máx. 90 s en total) ----------
-const PACE = [3.5, 5.5, 6.5, 5.5, 5, 8, 8.5, 4.5, 6, 3.5, 7, 9.5, 4.5, 4, 5.5, 5.5];
+const PACE = [3.5, 5.5, 6.5, 5.5, 5, 8, 8.5, 4.5, 6, 3.5, 7, 9.5, 4.5, 4, 7, 5.5];
 SCENES.forEach((s,i) => { const k = s.dur / PACE[i]; const u = s.update; s.dur = PACE[i]; s.update = (t,$,r) => u(t*k,$,r); });
 
 // ---------- motor ----------
