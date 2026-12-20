@@ -1,5 +1,5 @@
 // Renderiza montaje/video.html fotograma a fotograma y lo codifica en MP4 (H.264, 1080x1920).
-// Uso: node montaje/render.cjs salida.mp4 [fps] [desde] [hasta]
+// Uso: [HTML=hypnos.html] node montaje/render.cjs salida.mp4 [fps] [desde] [hasta]
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
@@ -9,7 +9,7 @@ const path = require('path');
   const fps = +(process.argv[3] || 30);
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
-  await p.goto('file://' + path.join(__dirname, 'video.html'));
+  await p.goto('file://' + path.join(__dirname, process.env.HTML || 'video.html'));
   await p.evaluate(() => window.ready);
   const total = await p.evaluate(() => window.TOTAL);
   const from = +(process.argv[4] || 0), to = +(process.argv[5] || total);

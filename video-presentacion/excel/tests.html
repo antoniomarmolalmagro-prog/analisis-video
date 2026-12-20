@@ -53,11 +53,12 @@
   .cli { color:#008000; font-weight:700; }
   .z td { border:1px solid #e3e3e3; height:32px; font-size:14px; padding:0 10px; }
 </style>
+<script src="tema-hypnos.js"></script>
 </head>
 <body>
 <div class="top">
   <div class="logo"></div>
-  <div><div class="title">Evaluación corredor híbrido (fuerza y carrera)</div>
+  <div><div class="title" id="ttl">Evaluación corredor híbrido (fuerza y carrera)</div>
     <div class="menu"><span>Archivo</span><span>Editar</span><span>Ver</span><span>Insertar</span><span>Formato</span><span>Datos</span><span>Herramientas</span><span>Extensiones</span><span>Ayuda</span></div></div>
   <div class="share">Compartir</div>
 </div>
@@ -66,11 +67,12 @@
 <div class="tabs" id="tabs"></div>
 <script>
 // Datos INVENTADOS (Cliente Ejemplo). Estructura copiada de la hoja de tests de Antonio.
-const TABS = ['Entrevista','Tests','Resistencia','Zonas','Instrucciones tests','Tests atleta'];
+const TABS = new URLSearchParams(location.search).has('sinres') ? ['Entrevista','Tests','Instrucciones tests','Tests atleta'] : ['Entrevista','Tests','Resistencia','Zonas','Instrucciones tests','Tests atleta'];
 const Q = new URLSearchParams(location.search); const tab = Q.get('tab') || 'Tests'; const compact = Q.has('compact');
 if (compact) document.head.insertAdjacentHTML('beforeend','<style>.t tr:not(.he) td:nth-child(3),.t tr:not(.he) td:nth-child(4),.t tr:not(.he) td:nth-child(5){display:none} .t td{font-size:16px;height:34px}</style>');
 document.getElementById('tabs').innerHTML = TABS.map(t => `<div class="${t===tab?'on':''}">${t}</div>`).join('');
 const g = document.getElementById('grid');
+if (Q.has('sinres')) { document.getElementById('ttl').textContent = 'Evaluación física · Cliente Ejemplo'; document.querySelector('.fx span').textContent = '=SI(G8>=F8;"✓";"A trabajar")'; document.querySelector('.fx b').textContent='G8'; }
 // [nº, test, unidad, deseable, mínimo, E1 [izq/valor, der], E2 [izq/valor, der], tipo] tipo: g=resistencia(verde), n=número mayor mejor, l=menor mejor, y=Sí/No, b=Bien/Regular/Mal
 const SEC = [
  ['RESISTENCIA','#C00000',[
@@ -113,12 +115,14 @@ if (tab==='Tests') {
   <table class="t">${compact?'<colgroup><col width=44><col width=520><col width=100><col width=100><col width=100><col width=100><col width=100><col width=100></colgroup>':'<colgroup><col width=44><col width=430><col width=110><col width=300><col width=70><col width=82><col width=82><col width=82><col width=82><col width=82><col width=82></colgroup>'}
   <tr class="he"><td colspan=${compact?2:5} style="border:0"></td><td class="e" colspan=3>Evaluación 1 · 15/09</td><td class="e" colspan=3>Evaluación 2 · 10/11</td></tr>
   <tr class="hn"><td>Nº</td><td>Test</td><td>Unidad</td><td>Lo deseable</td><td>Mínimo</td><td>Izq / Valor</td><td>Der</td><td>Asimetría</td><td>Izq / Valor</td><td>Der</td><td>Asimetría</td></tr>`;
-  for (const [name,col,rows] of SEC) {
+  for (let [name,col,rows] of SEC) {
+    if (Q.has('sinres') && name==='RESISTENCIA') continue;
+    if (window.HYPNOS) col = name.startsWith('MOVILIDAD') ? '#2F7D6E' : name.startsWith('FUERZA') ? '#D92D72' : col;
     h += `<tr class="sec"><td colspan=${compact?8:11} style="background:${col}">${name}</td></tr>`;
     for (const [n,t,u,d,m,e1,e2,tp] of rows)
-      h += `<tr><td class="c">${n}</td><td>${t}</td><td class="c">${u}</td><td>${d}</td><td class="c">${m}</td>${cell(e1[0],tp,m)}${cell(e1[1],tp,m)}${asim(e1)}${cell(e2[0],tp,m)}${cell(e2[1],tp,m)}${asim(e2)}</tr>`;
+      h += `<tr><td class="c">${Q.has('sinres')?n-4:n}</td><td>${t}</td><td class="c">${u}</td><td>${d}</td><td class="c">${m}</td>${cell(e1[0],tp,m)}${cell(e1[1],tp,m)}${asim(e1)}${cell(e2[0],tp,m)}${cell(e2[1],tp,m)}${asim(e2)}</tr>`;
   }
-  h += `</table><div style="font-size:12.5px;color:#666;padding:10px 4px">Verde = alcanza el mínimo · Rojo = a trabajar en el bloque. Los resultados de resistencia vienen de la pestaña Resistencia.</div>`;
+  h += `</table><div style="font-size:12.5px;color:#666;padding:10px 4px">Verde = alcanza el mínimo · Rojo = a trabajar en el bloque. ${Q.has('sinres')?'':'Los resultados de resistencia vienen de la pestaña Resistencia.'}</div>`;
   g.innerHTML = h;
 } else if (tab==='Zonas') {
   const Z=[['Z1','Recuperación','< 85 %','—','142','más lento','5:35','Rodajes suaves'],

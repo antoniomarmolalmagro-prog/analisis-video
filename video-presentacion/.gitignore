@@ -4,3 +4,5 @@ frames/
 salida/
 *.mp4
 *.mov
+# Logo de terceros (Hypnos): se usa solo para la propuesta, no se sube
+marca/hypnos/

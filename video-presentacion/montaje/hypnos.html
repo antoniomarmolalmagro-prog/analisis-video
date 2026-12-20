@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Hypnos × Antonio Mármol · Entrenamiento personal online</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:1080px; height:1920px; overflow:hidden; font-family: "Inter Display", Inter, Arial, sans-serif; color:#fff; background:#121214; }
+  #stage { position:absolute; inset:0; overflow:hidden;
+    background: radial-gradient(1200px 900px at 90% -8%, rgba(0,254,216,.22) 0%, transparent 60%),
+                radial-gradient(1100px 1000px at -10% 108%, rgba(60,114,102,.55) 0%, transparent 60%), #121214; }
+  .layer { position:absolute; inset:0; }
+  .kick { position:absolute; left:70px; top:150px; font-size:30px; font-weight:800; letter-spacing:5px; color:#00FED8; font-style:italic; }
+  .t { position:absolute; left:64px; right:50px; top:205px; font-weight:900; font-style:italic; text-transform:uppercase;
+       font-size:92px; line-height:.98; letter-spacing:-2px; }
+  .t .box { background:#00FED8; color:#121214; padding:0 18px; display:inline-block; margin:6px 0; box-shadow: 8px 8px 0 #2F7D6E; }
+  .sub { position:absolute; left:70px; right:70px; font-size:40px; line-height:1.3; font-weight:600; color:#e9f5f2; }
+  .win { position:absolute; left:60px; width:960px; border-radius:26px; overflow:hidden; background:#fff;
+         box-shadow: 0 40px 110px rgba(0,0,0,.6), 0 0 0 2px rgba(0,254,216,.25); }
+  .win .bar { height:52px; background:#eef5f3; display:flex; align-items:center; gap:12px; padding:0 22px; color:#1B1C1F; font-size:23px; font-weight:700; }
+  .win .dot { width:16px; height:16px; border-radius:4px; background:#0f9d58; }
+  .duo { position:absolute; left:0; right:0; display:flex; align-items:center; justify-content:center; gap:40px; }
+  .duo .x { font-size:70px; font-weight:300; color:#00FED8; }
+  .am { width:190px; height:190px; border-radius:50%; background:#1d1e22; box-shadow:0 0 0 6px #00FED8; display:flex; align-items:center; justify-content:center; }
+  .am img { width:66%; }
+  .hl { position:absolute; border:6px solid #D92D72; border-radius:12px; background:rgba(217,45,114,.08); opacity:0; }
+  .crop { position:relative; overflow:hidden; }
+  .crop img, .crop img.sh { position:absolute; left:0; top:0; transform-origin:0 0; }
+  .call { position:absolute; left:70px; right:70px; }
+  .call div { font-size:44px; line-height:1.2; margin-bottom:28px; font-weight:800; font-style:italic; text-transform:uppercase; padding-left:74px; position:relative; }
+  .call div:before { content:"✓"; position:absolute; left:0; top:-4px; width:52px; height:52px; border-radius:12px; background:#00FED8; color:#121214;
+     font-size:38px; font-style:normal; text-align:center; line-height:52px; font-weight:900; }
+  .phone { position:absolute; left:50%; width:560px; margin-left:-280px; border-radius:64px; background:#0b0b0d; padding:18px;
+           box-shadow: 0 50px 120px rgba(0,0,0,.6), inset 0 0 0 3px #2c3a37, 0 0 0 2px rgba(0,254,216,.18); }
+  .phone.big { width:680px; margin-left:-340px; }
+  .phone .scr { border-radius:48px; overflow:hidden; background:#fff; position:relative; }
+  .ph { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:#0A1EDC;
+        font-size:40px; font-weight:900; font-style:italic; padding:50px; text-transform:uppercase; border:5px dashed #0A1EDC; border-radius:48px; }
+  .steps { position:absolute; left:70px; right:70px; }
+  .steps .s { display:flex; align-items:center; gap:30px; margin-bottom:40px; }
+  .steps .n { flex:none; width:110px; height:110px; border-radius:26px; background:#00FED8; color:#121214; font-size:66px; font-weight:900; font-style:italic;
+              display:flex; align-items:center; justify-content:center; box-shadow: 7px 7px 0 #2F7D6E; }
+  .steps .x { font-size:46px; font-weight:800; font-style:italic; text-transform:uppercase; line-height:1.05; }
+  .steps .x small { display:block; font-size:30px; font-weight:600; font-style:normal; text-transform:none; color:#bfe9df; margin-top:8px; }
+  .logo { position:absolute; left:50%; border-radius:50%; background:#0A1EDC; box-shadow: 0 0 0 10px #fff, 0 30px 90px rgba(2,6,60,.55);
+          display:flex; align-items:center; justify-content:center; }
+  .logo img { width:66%; }
+  .progress { position:absolute; left:70px; right:70px; bottom:80px; height:8px; border-radius:4px; background:rgba(255,255,255,.2); }
+  .progress i { display:block; height:100%; border-radius:4px; background:#00FED8; }
+  .mail { position:absolute; left:60px; right:60px; text-align:center; background:#00FED8; color:#121214; border-radius:24px; padding:30px 10px;
+          font-size:46px; font-weight:900; box-shadow: 8px 8px 0 #2F7D6E; }
+  .scr img.fr { position:absolute; left:0; top:0; width:100%; }
+  .tap { position:absolute; width:90px; height:90px; margin:-45px 0 0 -45px; border-radius:50%; background:rgba(0,254,216,.3); border:5px solid #2F7D6E; opacity:0; }
+  .tag { position:absolute; left:0; right:0; margin:0 auto; width:fit-content; background:#00FED8; color:#121214; font-weight:900; font-style:italic; text-transform:uppercase;
+         font-size:34px; padding:12px 26px; border-radius:14px; box-shadow:6px 6px 0 #2F7D6E; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+// ---------- utilidades ----------
+const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease = x => { x=clamp(x); return x<.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2; };
+const easeOut = x => 1-Math.pow(1-clamp(x),3);
+const lerp = (a,b,k)=>a+(b-a)*k;
+const stage = document.getElementById('stage');
+const IMG = '../capturas/hypnos/';
+
+// Entrada (sube y aparece) y salida (se desvanece) de un elemento.
+function inout(el, t, t0, t1, d=0.45, dy=50) {
+  if (!el) return;
+  const a = clamp((t-t0)/d), b = clamp((t1-t)/0.35);
+  el.style.opacity = Math.min(easeOut(a), b);
+  el.style.transform = `translateY(${(1-easeOut(a))*dy}px)`;
+}
+// Recorte animado por fotogramas clave: kfs = [[t, [x,y,w,h]], ...] en píxeles de la captura.
+// La ventana mantiene el ancho y su alto sigue la proporción del recorte.
+function cropKF(img, box, t, kfs, boxW=960, maxH=1000) {
+  let r = kfs[0][1];
+  for (let i=0;i<kfs.length-1;i++) {
+    const [ta,ra]=kfs[i], [tb,rb]=kfs[i+1];
+    if (t>=ta) r = t>=tb ? rb : ra.map((v,j)=>lerp(v, rb[j], ease((t-ta)/(tb-ta))));
+  }
+  const s = boxW / r[2];
+  const h = Math.min(maxH, r[3]*s);
+  box.style.height = h+'px';
+  img.style.transform = `translate(${-r[0]*s}px, ${-r[1]*s}px) scale(${s})`;
+}
+
+// ---------- escenas (versión Hypnos: sin carrera, más peso al IEM y al IEA) ----------
+const SCENES = [];
+const S = (dur, html, update) => SCENES.push({dur, html, update});
+const head = (kick, title, sub, subTop) => `
+  <div class="kick" id="k">${kick}</div>
+  <div class="t" id="tt">${title}</div>
+  ${sub ? `<div class="sub" id="sb" style="top:${subTop}px">${sub}</div>` : ''}`;
+const headAnim = (t,$,end) => { inout($('k'),t,0.1,end); inout($('tt'),t,0.25,end); inout($('sb'),t,0.6,end); };
+const LOGO = '../marca/hypnos/logo_blanco.png', AM = '../marca/am_glifo.png';
+
+// 1. Portada: colaboración
+S(5.5, `
+  <div class="duo" id="lg" style="top:330px"><img src="${LOGO}" style="width:440px"><span class="x">×</span><div class="am"><img src="${AM}"></div></div>
+  <div class="t" id="tt" style="top:700px;text-align:center;left:30px;right:30px;font-size:96px">Entrenamiento<br>personal<br><span class="box">online</span></div>
+  <div class="sub" id="sb" style="top:1150px;text-align:center;font-size:42px;font-weight:800">PARA SOCIOS DE HYPNOS<br><span style="font-weight:600;color:#bfe9df">con Antonio Mármol, entrenador personal</span></div>`,
+  (t,$)=>{ const k=easeOut(t/0.8); $('lg').style.transform=`scale(${0.7+0.3*k})`; $('lg').style.opacity=Math.min(k,clamp((5.3-t)/.35));
+           inout($('tt'),t,0.5,5.3); inout($('sb'),t,1.0,5.3); });
+
+// 2. El método
+S(7, `
+  ${head('EL MÉTODO', 'Cinco piezas<br><span class="box">que encajan</span>')}
+  <div class="steps" style="top:540px">
+    <div class="s" id="s0"><div class="n">1</div><div class="x">Te conozco<small>Cuestionario y tests de movilidad y fuerza</small></div></div>
+    <div class="s" id="s1"><div class="n">2</div><div class="x">Planifico tu bloque<small>Midiendo estímulo muscular y estrés articular</small></div></div>
+    <div class="s" id="s2"><div class="n">3</div><div class="x">Registras cada serie<small>Desde el móvil, entrenando en Hypnos</small></div></div>
+    <div class="s" id="s3"><div class="n">4</div><div class="x">Reviso tus vídeos<small>Técnica y RIR</small></div></div>
+    <div class="s" id="s4"><div class="n">5</div><div class="x">Revisamos y ajusto<small>Cada semana, con datos</small></div></div>
+  </div>`,
+  (t,$)=>{ headAnim(t,$,6.8); for (let i=0;i<=4;i++) inout($('s'+i),t,0.9+i*0.6,6.8,0.45,40); });
+
+// 3. Evaluación inicial (formulario con las preguntas reales de Antonio y los colores de Hypnos)
+const FS = 524/412, FK = [[0,0],[3.4,0],[11.4,3100]];
+S(12.6, `
+  ${head('PASO 1 · EVALUACIÓN INICIAL', 'Primero,<br><span class="box">te conozco</span>')}
+  <div class="phone" id="w" style="top:470px"><div class="scr" style="height:${Math.round(844*524/390)}px;background:#E6F2EF">
+    <div id="fm" style="position:absolute;left:0;top:0;width:524px">
+      <img src="${IMG}formulario.png" style="display:block;width:524px">
+      <div class="hl" id="hl" style="left:${24*FS}px;top:${430*FS}px;width:${364*FS}px;height:${152*FS}px"></div></div></div></div>
+  <div class="tag" id="ft" style="top:1700px;opacity:0">5 apartados · más de 40 preguntas</div>`,
+  (t,$)=>{ headAnim(t,$,12.4); inout($('w'),t,0.5,12.4,0.5,100);
+    const u = t-0.6; let y = FK[0][1];
+    for (let i=0;i<FK.length-1;i++){ const [ta,ya]=FK[i],[tb,yb]=FK[i+1]; if (u>=ta) y = u>=tb ? yb : lerp(ya,yb,ease((u-ta)/(tb-ta))); }
+    $('fm').style.transform = `translateY(${-y*FS}px)`;
+    const h = clamp((t-1.4)/0.35); $('hl').style.opacity = h; $('hl').style.transform = `scale(${1.08-0.08*ease(h)})`;
+    $('ft').style.opacity = Math.min(clamp((t-1.6)/0.3), clamp((12.4-t)/0.25)); });
+
+// 4. Evaluación física: movilidad y fuerza (datos inventados)
+const TK = [[0.8,[10,200,2370,1100]],[1.8,[10,200,2370,1100]],[2.8,[10,350,1500,640]],[4.4,[10,350,1500,640]],[5.4,[10,330,2370,940]]];
+S(7, `
+  ${head('PASO 1 · EVALUACIÓN FÍSICA', 'Y te<br><span class="box">evalúo</span>')}
+  <div class="win" id="w" style="top:540px"><div class="bar"><span class="dot"></span>Evaluación física · Tests</div>
+    <div class="crop" id="cb"><img id="im" src="${IMG}tests_resultados.png" width="3000" height="1800"></div></div>
+  <div class="call" id="cl" style="top:1350px"><div>Movilidad y control</div><div>Fuerza y control</div><div>Asimetrías izquierda-derecha</div></div>`,
+  (t,$,r)=>{ headAnim(t,$,6.8); inout($('w'),t,0.5,6.8,0.5,80); cropKF($('im'),$('cb'),t,TK);
+    [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,1.8+i*0.8,6.8,0.35,30)); });
+
+// 5. Planificación: control semanal
+S(8, `
+  ${head('PASO 2 · PLANIFICACIÓN', 'Un bloque<br><span class="box">pensado para ti</span>')}
+  <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Hoja de seguimiento · Control semanal</div>
+    <div class="crop" id="cb"><img id="im" src="${IMG}excel_control.png" width="3000" height="1800"></div></div>
+  <div class="call" id="cl" style="top:1350px"><div>Objetivo del bloque</div><div>Progresión según tu nivel y objetivo</div><div>Tareas cada semana</div></div>`,
+  (t,$,r)=>{ headAnim(t,$,7.8); inout($('w'),t,0.7,7.8,0.5,80);
+    cropKF($('im'),$('cb'),t,[[1.6,[70,180,2860,1050]],[3.0,[90,300,1000,560]],[5.2,[90,300,1000,560]],[6.6,[90,560,1300,700]]]);
+    [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,3.0+i*0.9,7.8,0.4,30)); });
+
+// 6. Índice de estímulo muscular (IEM)
+const IEMK = [[0.8,[20,200,1520,1000]],[3.0,[20,200,1520,1000]],[4.2,[20,560,1520,560]],[9.8,[20,560,1520,560]]];
+S(10, `
+  ${head('PASO 2 · ESTÍMULO MUSCULAR', 'Cuánto trabaja<br><span class="box">cada músculo</span>')}
+  <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Índice de Hipertrofia · Estímulo muscular</div>
+    <div class="crop" id="cb"><img id="im" src="${IMG}ih_gestion.png" width="3600" height="1800"></div></div>
+  <div class="call" id="cl" style="top:1310px"><div>Estímulo de cada sesión, músculo a músculo</div><div>Volumen según tus prioridades</div><div>Ningún músculo olvidado</div></div>`,
+  (t,$,r)=>{ headAnim(t,$,9.8); inout($('w'),t,0.5,9.8,0.5,80); cropKF($('im'),$('cb'),t,IEMK);
+    [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,1.6+i*1.2,9.8,0.4,30)); });
+
+// 7. Índice de estrés articular (IEA)
+const IEAK = [[0.8,[1570,200,1480,840]],[3.6,[1570,200,1480,840]],[4.8,[1570,600,1480,420]],[9.8,[1570,600,1480,420]]];
+S(10, `
+  ${head('PASO 2 · ESTRÉS ARTICULAR', 'Y cuido tus<br><span class="box">articulaciones</span>')}
+  <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Índice de Hipertrofia · Estrés articular</div>
+    <div class="crop" id="cb"><img id="im" src="${IMG}ih_gestion.png" width="3600" height="1800"></div></div>
+  <div class="tag" id="ta" style="top:1330px;opacity:0">Rango seguro: 0,8 – 1,6</div>
+  <div class="tag" id="tb" style="top:1330px;opacity:0;background:#D92D72;color:#fff;box-shadow:6px 6px 0 #7a1240">Rodilla en 1,72: cambio el ejercicio</div>
+  <div class="sub" id="nt" style="top:1460px;text-align:center;font-size:38px;opacity:0">Mismo estímulo para el músculo,<br><b style="color:#00FED8">menos carga para la articulación.</b></div>`,
+  (t,$)=>{ headAnim(t,$,9.8); inout($('w'),t,0.5,9.8,0.5,80); cropKF($('im'),$('cb'),t,IEAK);
+    $('ta').style.opacity = Math.min(clamp((t-1.2)/0.3), clamp((4.4-t)/0.25));
+    inout($('tb'),t,4.8,9.8,0.4,30); inout($('nt'),t,5.8,9.8,0.4,30); });
+
+// 8. Registro semanal en la hoja
+S(7.5, `
+  ${head('PASO 2 · PLANIFICACIÓN', 'Cada serie,<br><span class="box">con su RIR</span>')}
+  <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Hoja de seguimiento · Semana 3</div>
+    <div class="crop" id="cb"><img id="im" src="${IMG}excel_registro.png" width="3000" height="1800"></div></div>
+  <div class="call" id="cl" style="top:1350px"><div>Reps y kilos</div><div>Repeticiones en reserva</div><div>Sé cuándo subir peso</div></div>`,
+  (t,$,r)=>{ headAnim(t,$,7.3); inout($('w'),t,0.7,7.3,0.5,80);
+    cropKF($('im'),$('cb'),t,[[1.6,[0,230,3000,900]],[3.0,[0,310,1150,640]],[4.6,[0,310,1150,640]],[6.0,[1110,310,1150,640]]]);
+    [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,3.0+i*0.9,7.3,0.4,30)); });
+
+// 9. App de registro (capturas anonimizadas, con los colores de Hypnos)
+const G = IMG + 'gym/', PS = 524/390;
+function phoneSeq(r, t, seq, taps) {
+  const imgs = r.querySelectorAll('img.fr');
+  let cur = 0; seq.forEach(([ts],i) => { if (t >= ts) cur = i; });
+  imgs.forEach((im,i) => { im.style.opacity = i===cur ? 1 : 0; });
+  const tap = r.querySelector('.tap'); tap.style.opacity = 0;
+  for (const [tt,x,y] of taps) { const k=(t-tt)/0.45; if (k>=0 && k<=1) { tap.style.left=x*PS+'px'; tap.style.top=y*PS+'px';
+      tap.style.opacity = 1-k; tap.style.transform = `scale(${0.6+0.8*k})`; } }
+}
+const GYM1 = [[0,'01_inicio'],[1.3,'02_readiness'],[2.7,'03_ejercicio'],[4.6,'04_series_vacias'],
+  [5.2,'05_s1_0'],[5.65,'06_s1_1'],[6.1,'07_s1_2'],[6.55,'08_s2_0'],[7.0,'09_s2_1'],[7.45,'10_s2_2'],[7.9,'11_s3_0'],[8.35,'12_s3_1'],[8.8,'13_s3_2'],[9.3,'14_series_llenas']];
+const TAP1 = [[1.15,195,342],[2.55,195,520],[5.05,117,422],[5.5,216,422],[5.95,315,422],[6.4,117,521],[6.85,216,521],[7.3,315,521],[7.75,117,619],[8.2,216,619],[8.65,315,619]];
+const phoneHTML = (seq, top) => `<div class="phone" id="w" style="top:${top}px"><div class="scr" style="height:${Math.round(844*PS)}px">
+   ${seq.map(([,f])=>`<img class="fr" src="${G}${f}.png">`).join('')}<div class="tap"></div></div></div>`;
+S(12, `
+  ${head('PASO 3 · ENTRENANDO EN HYPNOS', 'Apuntas<br><span class="box">desde el móvil</span>')}
+  ${phoneHTML(GYM1, 470)}`,
+  (t,$,r)=>{ headAnim(t,$,11.8); inout($('w'),t,0.5,11.8,0.5,100); phoneSeq(r, t-0.9, GYM1, TAP1); });
+
+const GYM2 = [[0,'15_feedback'],[1.35,'16_fb_sueno'],[2.15,'17_fb_energia'],[2.95,'18_fb_cuerpo']];
+const TAP2 = [[1.2,262,337],[2.0,262,439],[2.8,330,559]];
+S(6.5, `
+  ${head('PASO 3 · ENTRENANDO EN HYPNOS', 'Y me cuentas<br><span class="box">cómo estás</span>')}
+  ${phoneHTML(GYM2, 470)}`,
+  (t,$,r)=>{ headAnim(t,$,6.3); inout($('w'),t,0.3,6.3,0.4,60); phoneSeq(r, t-0.5, GYM2, TAP2); });
+
+// 10. App de análisis de vídeo (sin la parte de carrera)
+const FR = '../frames/';
+function clipHTML(segs, top) {
+  return `<div class="phone big" id="w" style="top:${top}px"><div class="scr" style="height:1138px;background:#000"><img class="fr" id="cf" src="${FR}${segs[0][0]}/0001.jpg"></div></div>`;
+}
+function clipSeq(img, t, segs) {
+  let acc = 0;
+  for (const [dir,n] of segs) { const d = n/30; if (t < acc + d || dir === segs[segs.length-1][0]) {
+      const i = Math.min(n, Math.max(1, Math.floor((t-acc)*30)+1)); const src = `${FR}${dir}/${String(i).padStart(4,'0')}.jpg`;
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src); return; } acc += d; }
+}
+const AP = '../capturas/app/';
+const SHOTS = [
+  ['reproductor.jpg',1600,1029,[0,0,1600,1260],[880,170,720,567],'Correcciones con marca de tiempo'],
+  ['esqueleto_sentadilla.jpg',1600,1029,[0,0,1600,1260],[150,120,1100,866],'Esqueleto con IA y ángulos'],
+  ['barra_completa.jpg',720,2280,[0,1100,720,567],[0,1120,720,567],'Velocidad de la barra, rep a rep'],
+  ['comparar.jpg',1600,1029,[0,0,1600,1260],[0,90,1600,1260],'Comparar dos vídeos'],
+  ['ficha_cliente.jpg',1600,1029,[0,0,1600,1260],[560,560,1000,787],'Tu historial y tu evolución'],
+];
+const SH = 1.9, SH0 = 0.9;
+S(SH0 + SHOTS.length*SH + 0.4, `
+  ${head('PASO 4 · ANÁLISIS EN VÍDEO', 'Reviso tu técnica<br><span class="box">y tu RIR</span>')}
+  <div class="win" id="w" style="top:540px"><div class="bar"><span class="dot" style="background:#2F7D6E"></span>Mi app de análisis de vídeo</div>
+    <div class="crop" style="height:756px;background:#fff">${SHOTS.map((x,i)=>`<img class="sh" id="sh${i}" src="${AP}${x[0]}" width="${x[1]}" height="${x[2]}" style="opacity:0">`).join('')}</div></div>
+  ${SHOTS.map((x,i)=>`<div class="tag" id="lb${i}" style="top:1400px;opacity:0">${x[5]}</div>`).join('')}`,
+  (t,$)=>{ const end = SH0 + SHOTS.length*SH + 0.2; headAnim(t,$,end); inout($('w'),t,0.5,end,0.5,80);
+    SHOTS.forEach((x,i) => { const t0 = SH0 + i*SH, k = (t - t0)/SH;
+      const im = $('sh'+i), lb = $('lb'+i);
+      const o = i===SHOTS.length-1 ? clamp((t-t0)/0.25) : Math.min(clamp((t-t0)/0.25), clamp((t0+SH+0.25-t)/0.25));
+      im.style.opacity = o; lb.style.opacity = Math.min(o, clamp((end-t)/0.35));
+      const r = x[3].map((v,j)=>lerp(v, x[4][j], ease(clamp(k*1.1))));
+      const sc = 960 / r[2]; im.style.transform = `translate(${-r[0]*sc}px, ${-r[1]*sc}px) scale(${sc})`; }); });
+
+// 11. Fuerza: técnica y RIR por pérdida de velocidad
+const SF = [['f1',240],['f2',30],['f3',45]];
+S(11.5, `
+  ${head('PASO 4 · TÉCNICA Y RIR', 'Tu técnica<br><span class="box">y tu RIR</span>')}
+  ${clipHTML(SF, 440)}
+  <div class="tag" id="tg" style="top:1640px">Técnica: cómo se mueve la barra</div><div class="tag" id="tg2" style="top:1640px;opacity:0">Pérdida de velocidad → RIR real</div>`,
+  (t,$)=>{ headAnim(t,$,11.3); inout($('w'),t,0.5,11.3,0.5,100); inout($('tg'),t,1.4,6.6,0.4,30); inout($('tg2'),t,6.8,11.3,0.4,30); clipSeq($('cf'), clamp(t-0.8,0,99), SF); });
+
+// 12. Revisión semanal
+S(8, `
+  ${head('PASO 5 · REVISIÓN SEMANAL', 'Decido<br><span class="box">con datos</span>')}
+  <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Hoja de seguimiento · Revisión semanal</div>
+    <div class="crop" id="cb"><img id="im" src="${IMG}excel_revision.png" width="3000" height="1800"></div></div>
+  <div class="call" id="cl" style="top:1350px"><div>Sueño, energía y estrés</div><div>Rendimiento real</div><div>Lo que tú me cuentas</div></div>`,
+  (t,$,r)=>{ headAnim(t,$,7.8); inout($('w'),t,0.7,7.8,0.5,80);
+    cropKF($('im'),$('cb'),t,[[1.6,[70,180,2860,1180]],[3.0,[90,500,1500,700]],[4.8,[90,500,1500,700]],[6.2,[1300,500,1500,700]]]);
+    [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,3.0+i*0.9,7.8,0.4,30)); });
+
+// 13. Tendencias
+S(6.5, `
+  ${head('PASO 5 · REVISIÓN SEMANAL', 'Ves cómo<br><span class="box">progresas</span>')}
+  <div class="win" id="w" style="top:560px"><div class="bar"><span class="dot"></span>Hoja de seguimiento · Panel de tendencias</div>
+    <div class="crop" id="cb"><img id="im" src="${IMG}excel_tendencias.png" width="3000" height="1800"></div></div>
+  <div class="call" id="cl" style="top:1350px"><div>Fuerza estimada</div><div>Semana a semana</div></div>`,
+  (t,$,r)=>{ headAnim(t,$,6.3); inout($('w'),t,0.7,6.3,0.5,80);
+    cropKF($('im'),$('cb'),t,[[1.6,[70,180,2860,1350]],[3.2,[120,780,2300,760]]]);
+    [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,3.2+i*0.9,6.3,0.4,30)); });
+
+// 14. Qué gana el centro
+S(7, `
+  ${head('LA COLABORACIÓN', 'Qué gana<br><span class="box">Hypnos</span>')}
+  <div class="call" id="cl" style="top:600px">
+    <div>Un servicio premium más para sus socios</div>
+    <div>Socios que siguen entrenando aunque viajen o no puedan ir</div>
+    <div>Sin coste fijo ni personal extra</div>
+    <div>Informe mensual con los resultados de sus socios</div></div>`,
+  (t,$,r)=>{ headAnim(t,$,6.8); [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,0.9+i*0.8,6.8,0.4,30)); });
+
+// 15. Cierre: propuesta de piloto
+S(7, `
+  <div class="duo" id="lg" style="top:250px"><img src="${LOGO}" style="width:380px"><span class="x">×</span><div class="am" style="width:160px;height:160px"><img src="${AM}"></div></div>
+  <div class="t" id="tt" style="top:520px;text-align:center;left:30px;right:30px;font-size:92px">Empezamos<br><span class="box">con un piloto</span></div>
+  <div class="sub" id="sb" style="top:810px;text-align:center;font-size:42px;line-height:1.45">3 meses · 3–5 socios<br>Sin permanencia<br><b style="color:#00FED8">Primera valoración gratis para socios</b></div>
+  <div class="sub" id="k" style="top:1200px;text-align:center;font-size:34px;font-weight:800;letter-spacing:5px;color:#00FED8">HABLAMOS</div>
+  <div class="mail" id="ml" style="top:1270px">antoniomarmolalmagro@gmail.com</div>`,
+  (t,$)=>{ const k=easeOut(t/0.8); $('lg').style.transform=`scale(${0.7+0.3*k})`; $('lg').style.opacity=k;
+    inout($('tt'),t,0.3,99); inout($('sb'),t,0.9,99); inout($('k'),t,1.6,99); inout($('ml'),t,1.8,99); });
+
+// ---------- ritmo: duración final de cada escena (máx. 90 s en total) ----------
+const PACE = [3.5, 5.5, 6.5, 5.5, 5, 8, 8.5, 4.5, 6, 3.5, 7, 9.5, 4.5, 4, 5.5, 5.5];
+SCENES.forEach((s,i) => { const k = s.dur / PACE[i]; const u = s.update; s.dur = PACE[i]; s.update = (t,$,r) => u(t*k,$,r); });
+
+// ---------- motor ----------
+const XF = 0.4;                       // solape entre escenas
+const starts = []; let acc = 0;
+SCENES.forEach((s,i) => { starts.push(acc); acc += s.dur - (i < SCENES.length-1 ? XF : 0); });
+window.TOTAL = acc;
+const roots = SCENES.map(s => { const d = document.createElement('div'); d.className='layer'; d.innerHTML = s.html; stage.appendChild(d); return d; });
+const bar = document.createElement('div'); bar.className='progress'; bar.innerHTML='<i></i>'; stage.appendChild(bar);
+window.setTime = (T) => {
+  SCENES.forEach((s,i) => {
+    const t = T - starts[i], r = roots[i];
+    if (t < 0 || t > s.dur) { r.style.display='none'; return; }
+    r.style.display='block';
+    s.update(t, id => r.querySelector('#'+id), r);
+  });
+  bar.firstChild.style.width = (100*T/acc)+'%';
+};
+window.settle = () => Promise.all([...document.images].filter(i=>i.offsetParent).map(i => i.decode().catch(()=>0)));
+window.ready = Promise.all([...document.images].map(im => im.complete ? 0 : new Promise(r => im.onload = im.onerror = r)));
+setTime(0);
+</script>
+</body>
+</html>
