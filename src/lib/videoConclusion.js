@@ -131,8 +131,19 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
 
   // Panel con las barras de velocidad. Se dibuja en un espacio de 960×480 y se coloca:
   // arriba del todo en vertical (para no tapar al atleta) y arriba a la derecha en horizontal.
+  // Se elige la posición que menos tapa la trayectoria de la serie (por ejemplo, abajo si el disco está arriba).
   const panelK = vertical ? 1 : 0.72;
-  const panelX = vertical ? 60 : W - 50 - 960 * panelK, panelY = vertical ? 190 : 50;
+  const pw = 960 * panelK, ph = 480 * panelK;
+  const enSerie = tr ? tr.puntos.filter((_, i) => tr.tiempos[i] >= tIni && tr.tiempos[i] <= tFin).map((q) => [ox + q[0] * esc, oy + q[1] * esc]) : [];
+  const caja = enSerie.length
+    ? { x0: Math.min(...enSerie.map((q) => q[0])) - 60, x1: Math.max(...enSerie.map((q) => q[0])) + 60, y0: Math.min(...enSerie.map((q) => q[1])) - 60, y1: Math.max(...enSerie.map((q) => q[1])) + 60 }
+    : null;
+  const solape = ([x, y]) => (caja ? Math.max(0, Math.min(x + pw, caja.x1) - Math.max(x, caja.x0)) * Math.max(0, Math.min(y + ph, caja.y1) - Math.max(y, caja.y0)) : 0);
+  const posiciones = vertical
+    ? [[60, 190], [60, H - ph - 250]]
+    : [[W - 50 - pw, 50], [50, 50], [W - 50 - pw, H - ph - 50], [50, H - ph - 50]];
+  const [panelX, panelY] = posiciones.reduce((mejor, q) => (solape(q) < solape(mejor) ? q : mejor));
+  const panelDerecha = panelX > W / 2 - pw / 2;
   const vMax = Math.max(...reps.map((r) => r.vMedia));
   const panel = (tv) => {
     ctx.save();
@@ -172,7 +183,7 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
     ctx.save();
     ctx.font = F(700, 46);
     const w = ctx.measureText(s).width + 70;
-    const cx = vertical ? W / 2 : (panelX - 30) / 2 + 30;
+    const cx = vertical ? W / 2 : panelDerecha ? (panelX - 30) / 2 + 30 : (panelX + pw + W) / 2;
     rr(cx - w / 2, vertical ? 70 : 60, w, 90, 45);
     ctx.fillStyle = 'rgba(17,24,39,.85)';
     ctx.fill();
