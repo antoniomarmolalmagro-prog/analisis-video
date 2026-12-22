@@ -221,6 +221,12 @@ export const MEDIDAS = [
     puntos: (l) => [`hombro${S(l)}`, `codo${S(l)}`, `muneca${S(l)}`], tipo: 'angulo',
   },
   {
+    id: 'hombro', nombre: 'Hombro (brazo–tronco)', vistas: ['fuerza'],
+    ayuda: 'Ángulo codo–hombro–cadera: lo abierto que está el brazo respecto al tronco (0° = brazo pegado). '
+      + 'Solo es fiable si la cámara mira de frente al plano del movimiento.',
+    puntos: (l) => [`codo${S(l)}`, `hombro${S(l)}`, `cadera${S(l)}`], tipo: 'angulo',
+  },
+  {
     id: 'overstride', nombre: 'Overstriding', vistas: ['lateral'], plantilla: 'overstride', corto: 'Overstride',
     ayuda: 'Distancia horizontal cadera–talón, en % de la pierna. Solo tiene sentido en el contacto inicial.',
     puntos: (l) => [`cadera${S(l)}`, `talon${S(l)}`], tipo: 'overstride',
