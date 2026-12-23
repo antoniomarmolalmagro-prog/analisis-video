@@ -146,7 +146,7 @@ function Resultados({ resultado, fase, onIr, onAlternar }) {
       {validas.length >= 2 && <BarrasVelocidad reps={validas} fmtV={fmtV} />}
       <table className="tabla-tiempos tabla-reps">
         <thead>
-          <tr><th>Rep.</th><th>Vel. media</th><th>Pico</th><th>Pérdida</th><th>Cuenta</th></tr>
+          <tr><th>Rep.</th><th>Vel. media</th><th>Pico</th><th>Pérdida</th><th title="Pausa arriba: desde que termina la subida hasta que empieza la bajada de la siguiente">Pausa</th><th>Cuenta</th></tr>
         </thead>
         <tbody>
           {reps.map((r) => (
@@ -155,6 +155,7 @@ function Resultados({ resultado, fase, onIr, onAlternar }) {
               <td>{r.incluida ? fmtV(r.vMedia) : '—'}</td>
               <td>{r.incluida ? fmtV(r.vPico) : '—'}</td>
               <td>{r.incluida && r.perdida != null ? `${Math.round(r.perdida)} %` : '—'}</td>
+              <td>{r.incluida && r.pausa != null ? `${r.pausa.toFixed(1).replace('.', ',')} s` : '—'}</td>
               <td><input type="checkbox" checked={r.incluida} onChange={() => onAlternar(r)} aria-label="Contar esta repetición" /></td>
             </tr>
           ))}
@@ -163,7 +164,10 @@ function Resultados({ resultado, fase, onIr, onAlternar }) {
       <p className="ayuda">
         Velocidad media de la {fase} (fase concéntrica). Desmarca «Cuenta» si se ha detectado algo que no es una repetición
         (p. ej. sacar la barra del soporte). Pulsa el número para ir a esa repetición.
+        «Pausa» es el tiempo que se queda arriba antes de bajar para la siguiente: si crece mucho al final de la
+        serie, está descansando dentro de la serie para poder sacar las últimas.
       </p>
+      <ResumenPausas reps={validas} />
       <details className="tabla-niveles">
         <summary>Nivel de esfuerzo y RIR aproximado</summary>
         <table className="tabla-tiempos">
@@ -214,5 +218,22 @@ function BarrasVelocidad({ reps, fmtV }) {
         );
       })}
     </svg>
+  );
+}
+
+/** Una frase con cómo evoluciona la pausa arriba: la de las primeras repeticiones frente a la más larga. */
+function ResumenPausas({ reps }) {
+  const con = reps.filter((r) => r.pausa != null);
+  if (con.length < 3) return null;
+  const f = (v) => `${v.toFixed(1).replace('.', ',')} s`;
+  const primeras = con.slice(0, Math.min(3, con.length));
+  const media = primeras.reduce((s, r) => s + r.pausa, 0) / primeras.length;
+  const larga = con.reduce((m, r) => (r.pausa > m.pausa ? r : m), con[0]);
+  const veces = media >= 0.3 ? larga.pausa / media : null; // con pausas casi nulas el «× veces» engaña
+  return (
+    <p className="ayuda">
+      <strong>Pausa arriba:</strong> {f(media)} de media en las primeras; la más larga, {f(larga.pausa)} tras la {larga.n}.ª
+      {veces && veces >= 1.5 ? ` (${veces.toFixed(1).replace('.', ',')} veces más).` : '.'}
+    </p>
   );
 }

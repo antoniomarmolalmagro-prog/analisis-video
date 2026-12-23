@@ -331,6 +331,7 @@ export function analizarBarra(doc) {
   const reps = fases.map((x) => {
     const escala = mPorPx || 1;
     return {
+      iIni: x.ini, iFin: x.fin, // índices internos (para la pausa entre repeticiones)
       clave: clave(x),
       inicio: tr.tiempos[x.ini], // tiempo del vídeo (para saltar a la repetición)
       fin: tr.tiempos[x.fin],
@@ -350,6 +351,23 @@ export function analizarBarra(doc) {
   const v1 = validas[0]?.vMedia;
   for (const r of validas) r.perdida = v1 ? ((v1 - r.vMedia) / v1) * 100 : null;
   const perdida = validas.length >= 2 ? validas[validas.length - 1].perdida : null;
+
+  // Pausa arriba: desde que termina la subida de una repetición hasta que empieza a bajar para la siguiente.
+  // Se busca el punto más bajo entre las dos subidas; la bajada empieza la última vez que la barra está
+  // todavía a menos de un 5 % del recorrido por debajo de su punto más alto.
+  for (let k = 0; k + 1 < validas.length; k++) {
+    const a = validas[k].iFin, b = validas[k + 1].iIni;
+    if (b <= a) continue;
+    let iBajo = a;
+    for (let i = a; i <= b; i++) if (y[i] < y[iBajo]) iBajo = i;
+    let alto = -Infinity;
+    for (let i = a; i <= iBajo; i++) alto = Math.max(alto, y[i]);
+    const amp = alto - y[iBajo];
+    if (amp <= 0) continue;
+    let iBaja = a;
+    for (let i = a; i <= iBajo; i++) if (y[i] >= alto - 0.05 * amp) iBaja = i;
+    validas[k].pausa = Math.max(0, t[iBaja] - t[a]); // segundos reales
+  }
   return { reps, unidad: mPorPx ? 'm/s' : null, perdida, incluidas: validas.length, calibrada: !!cal };
 }
 

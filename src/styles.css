@@ -453,6 +453,8 @@ a.btn-sec { text-decoration: none; display: inline-block; }
 .aviso-barra { border: 1px solid var(--secundaria); background: #fff8eb; border-radius: var(--radio); padding: 8px 10px; }
 .aviso-barra p { margin: 0 0 8px; }
 .tabla-reps td, .tabla-reps th { text-align: right; }
+.tabla-reps td { white-space: nowrap; }
+.tabla-reps td, .tabla-reps th { padding-left: 4px; padding-right: 4px; }
 .tabla-reps tr.excluida td { color: var(--tenue); }
 .tabla-reps .enlace { text-decoration: none; }
 .grafica-reps { width: 100%; height: auto; max-height: 160px; }
