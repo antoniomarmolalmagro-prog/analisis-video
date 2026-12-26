@@ -27,6 +27,7 @@ import BarraPanel from './components/BarraPanel.jsx';
 import { BARRA_VACIA, seguirBarra, analizarBarra, trayectoriaDe } from './lib/barra.js';
 import { uid } from './lib/time.js';
 import { CARRERA_VACIA, ETIQUETAS_CARRERA_POR_DEFECTO, calcularCarrera } from './lib/carrera.js';
+import { detectarContactos, oscilacionVertical } from './lib/contactos.js';
 import { useHistorial } from './hooks/useHistorial.js';
 import {
   cargarAnalisis, guardarAnalisis, claveVideo, cargarEtiquetas, guardarEtiquetas,
@@ -288,7 +289,7 @@ export default function App() {
     }
   };
 
-  const detectar = async (soloBucle) => {
+  const detectar = async (soloBucle, silencio = false) => {
     videoRef.current?.pause();
     const clave = claveVideo(archivo), analisis = analisisCarpeta;
     cancelarDeteccion.current = false;
@@ -307,13 +308,16 @@ export default function App() {
           setEsqueleto(esq);
           setLadoEsqueleto('auto');
           setVerEsqueleto(true);
-          mostrarAviso('Esqueleto detectado.');
+          if (!silencio) mostrarAviso('Esqueleto detectado.');
+          setDetectando(null);
+          return esq;
         }
       }
     } catch (e) {
       if (e?.name !== 'AbortError') mostrarAviso('No se ha podido detectar el esqueleto. ' + (e?.message || ''));
     }
     setDetectando(null);
+    return null;
   };
 
   const borrarEsqueleto = () => {
@@ -335,31 +339,82 @@ export default function App() {
   };
 
   // Carrera: medir overstriding, tibia y rodilla en cada contacto marcado.
-  const medirContactos = () => {
-    const contactos = doc.carrera.eventos.filter((e) => e.tipo === 'contacto');
+  // Medidas de overstriding, tibia y rodilla en cada contacto (sin repetir las que ya estén).
+  const medidasDeContactos = (esq, eventos, anotaciones) => {
+    const contactos = eventos.filter((e) => e.tipo === 'contacto');
     const medidas = ['overstride', 'tibia', 'rodillaContacto'].map(medidaPorId);
     const nuevas = [];
     let sinDatos = 0, repetidas = 0;
     for (const e of contactos) {
-      const pts = puntosDe(esqueleto, muestraEn(esqueleto, e.t));
-      // Se mide la pierna apoyada (la más baja), y se anota con el pie que marcaste en el contacto.
+      const pts = puntosDe(esq, muestraEn(esq, e.t));
+      // Se mide la pierna apoyada (la más baja), y se anota con el pie del contacto.
       const pierna = pts ? ladoApoyado(pts) : e.lado;
       for (const m of medidas) {
         const r = valorMedida(m, pts, pierna);
         if (!r || r.dudoso) { sinDatos++; continue; }
-        const ya = doc.anotaciones.some((a) => a.plantilla === m.plantilla && a.lado === e.lado && Math.abs(a.inicio - e.t) < 0.02);
+        const ya = anotaciones.some((a) => a.plantilla === m.plantilla && a.lado === e.lado && Math.abs(a.inicio - e.t) < 0.02);
         if (ya) { repetidas++; continue; }
         nuevas.push(anotacionDeMedida(m, pts, pierna, {
           id: uid(), inicio: e.t, fin: duracionDefecto == null ? null : e.t + duracionDefecto, color, grosor, esCarrera: true, ladoEtiqueta: e.lado,
         }));
       }
     }
-    if (nuevas.length) cambiar((d) => ({ ...d, anotaciones: [...d.anotaciones, ...nuevas] }));
     const partes = [`${nuevas.length} medidas nuevas`];
     if (sinDatos) partes.push(`${sinDatos} sin esqueleto fiable en ese momento`);
     if (repetidas) partes.push(`${repetidas} ya estaban medidas`);
-    mostrarAviso(partes.join(' · ') + (nuevas.length ? '. Las ves en «Carrera» y en «Dibujos».' : ''));
+    return { nuevas, texto: partes.join(' · ') + (nuevas.length ? '. Las ves en «Carrera» y en «Dibujos».' : '') };
   };
+  const medirContactos = () => {
+    const { nuevas, texto } = medidasDeContactos(esqueleto, doc.carrera.eventos, doc.anotaciones);
+    if (nuevas.length) cambiar((d) => ({ ...d, anotaciones: [...d.anotaciones, ...nuevas] }));
+    mostrarAviso(texto);
+  };
+
+  // Carrera automática: esqueleto (si falta) → contactos y despegues → medidas en cada contacto.
+  // Solo se sustituyen las marcas que puso la app; las que marcaste tú se conservan.
+  const [analizandoCarrera, setAnalizandoCarrera] = useState(false);
+  const [avisosAuto, setAvisosAuto] = useState(null); // { avisos, factorSugerido } del último análisis automático
+  const analizarCarreraAuto = async () => {
+    if (analizandoCarrera || detectando) return;
+    const manuales = doc.carrera.eventos.filter((e) => !e.auto);
+    if (manuales.length && !window.confirm(`Tienes ${manuales.length} marcas puestas a mano. Se conservan y se añaden las de la app; si se solapan, borra las que sobren. ¿Seguir?`)) return;
+    setAnalizandoCarrera(true);
+    try {
+      const hayBucle = entrada != null && salida != null;
+      let esq = esqueleto;
+      if (!esq) {
+        mostrarAviso('Paso 1 de 2: detectando el esqueleto…');
+        esq = await detectar(hayBucle, true);
+        if (!esq) return;
+      }
+      const r = detectarContactos(esq, {
+        factorLento: doc.carrera.factorLento, ini: hayBucle ? entrada : null, fin: hayBucle ? salida : null,
+      });
+      setAvisosAuto({ avisos: r.avisos, factorSugerido: r.factorSugerido });
+      if (!r.eventos.length) { mostrarAviso(r.avisos[0] || 'No se han encontrado apoyos.'); return; }
+      const eventos = [...manuales, ...r.eventos].sort((a, b) => a.t - b.t);
+      // Las medidas automáticas anteriores (de contactos automáticos) se rehacen.
+      const tiemposAuto = doc.carrera.eventos.filter((e) => e.auto && e.tipo === 'contacto').map((e) => e.t);
+      const medidasAuto = ['overstride', 'tibia', 'rodillaContacto'];
+      const nC = r.eventos.filter((e) => e.tipo === 'contacto').length;
+      const anotaciones = doc.anotaciones.filter((a) => !(medidasAuto.includes(a.plantilla) && tiemposAuto.some((t) => Math.abs(a.inicio - t) < 0.02)));
+      const med = doc.carrera.vista === 'lateral' ? medidasDeContactos(esq, eventos, anotaciones) : null;
+      cambiar((d) => ({
+        ...d,
+        carrera: { ...d.carrera, eventos },
+        anotaciones: med ? [...anotaciones, ...med.nuevas] : anotaciones,
+      }));
+      mostrarAviso(`${nC} contactos detectados. ` + (med ? med.texto : 'Revisa las marcas en la lista de eventos.'));
+      setVerEsqueleto(true);
+    } finally {
+      setAnalizandoCarrera(false);
+    }
+  };
+  // Oscilación vertical (cm) con la altura del atleta.
+  const oscilacion = useMemo(
+    () => (esqueleto && doc.tipo === 'carrera' ? oscilacionVertical(esqueleto, doc.carrera.eventos, doc.carrera.altura) : null),
+    [esqueleto, doc.tipo, doc.carrera.eventos, doc.carrera.altura],
+  );
 
   // Cerrar el vídeo y volver a la ficha del cliente (o al inicio), guardando antes lo pendiente.
   const cerrarVideo = async () => {
@@ -907,6 +962,9 @@ export default function App() {
                 tiempo={tiempo} fps={fps} plantillaActiva={plantillaActiva}
                 onUsarPlantilla={usarPlantilla} onIr={ir}
                 onSeleccionar={setSeleccion}
+                hayEsqueleto={!!esqueleto} analizando={analizandoCarrera || !!detectando} onAnalizarAuto={analizarCarreraAuto}
+                avisosAuto={avisosAuto} oscilacion={oscilacion}
+                hayBucle={entrada != null && salida != null}
               />
             ) : pestaña === 'barra' && !esCarrera ? (
               <BarraPanel

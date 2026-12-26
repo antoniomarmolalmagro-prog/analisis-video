@@ -68,7 +68,9 @@ export const ETIQUETAS_CARRERA_POR_DEFECTO = [
 export const CARRERA_VACIA = {
   vista: 'lateral',    // 'lateral' | 'posterior'
   factorLento: 1,      // cuántas veces está ralentizado el vídeo (1 = velocidad real)
-  eventos: [],         // { id, t, tipo: 'contacto' | 'despegue', lado: 'izq' | 'dcha' }
+  eventos: [],         // { id, t, tipo: 'contacto' | 'despegue', lado: 'izq' | 'dcha', auto?: true (marcado por la app) }
+  altura: null,        // altura del atleta en cm (para pasar de píxeles a centímetros)
+  velocidad: null,     // velocidad de la cinta en km/h (para la longitud del paso)
 };
 
 /** Factores de cámara lenta habituales. */
@@ -94,10 +96,16 @@ export function calcularCarrera(carrera) {
   const avisos = [];
 
   // --- Cadencia: pasos por minuto entre el primer y el último contacto ---
+  // Si falta algún contacto (un hueco de casi dos pasos), ese hueco cuenta como los pasos que caben en él.
   let cadencia = null;
   if (contactos.length >= 2) {
     const dur = contactos[contactos.length - 1].real - contactos[0].real;
-    if (dur > 0) cadencia = ((contactos.length - 1) * 60) / dur;
+    const huecos = contactos.slice(1).map((c, i) => c.real - contactos[i].real);
+    const tipico = [...huecos].sort((a, b) => a - b)[huecos.length >> 1];
+    const pasos = contactos.length >= 4 && tipico > 0
+      ? huecos.reduce((s, h) => s + Math.max(1, Math.round(h / tipico)), 0)
+      : contactos.length - 1;
+    if (dur > 0) cadencia = (pasos * 60) / dur;
   }
 
   // ¿Se han marcado dos contactos seguidos del mismo pie? (probablemente falta uno)

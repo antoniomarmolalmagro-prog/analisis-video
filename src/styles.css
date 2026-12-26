@@ -284,6 +284,17 @@ button:disabled { opacity: 0.4; cursor: default; }
 .evento { display: flex; align-items: center; gap: 8px; border-left: 4px solid; padding-left: 6px; font-size: 13px; }
 .evento.izq { border-color: #2563eb; }
 .evento.dcha { border-color: #ea580c; }
+.evento > span:first-of-type { flex: 1; }
+.acciones-evento { display: flex; gap: 4px; flex: 0 0 auto !important; }
+.acciones-evento .btn-sec { padding: 4px 8px; min-height: 0; }
+/* Carrera automática: datos del atleta y resultados */
+.datos-atleta { flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.datos-atleta label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px; font-size: 13px; }
+.datos-atleta input { width: 100%; }
+.resultados-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.resultados-auto > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--borde, #ddd); border-radius: var(--radio); }
+.resultados-auto strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.resultados-auto small { font-size: 11px; line-height: 1.3; }
 .evento span { flex: 1; }
 .texto-recomendaciones { width: 100%; font-size: 12.5px; border: 1px solid var(--borde); border-radius: var(--radio); padding: 8px; resize: vertical; }
 .lt-evento { position: absolute; width: 0; height: 0; margin-left: -5px; border-left: 5px solid transparent; border-right: 5px solid transparent; pointer-events: none; }
