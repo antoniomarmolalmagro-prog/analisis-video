@@ -2,11 +2,15 @@
 import React, { useState } from 'react';
 import { formatTime } from '../lib/time.js';
 import { FACTORES_LENTO } from '../lib/carrera.js';
-import { calibracion, trayectoriaDe, nivelEsfuerzo, NIVELES_ESFUERZO, DIRECCIONES, direccionDe } from '../lib/barra.js';
+import {
+  calibracion, trayectoriaDe, nivelEsfuerzo, NIVELES_ESFUERZO, DIRECCIONES, direccionDe,
+  caidaPorRep, velocidadMinima, rirPorVelocidad,
+} from '../lib/barra.js';
 
 export default function BarraPanel({
   barra, setBarra, anotaciones, resultado, seguimiento, perdidoEn, plantillaActiva,
   onMarcar, onCancelarMarcado, onCancelarSeguimiento, onCalibrar, onIr, onAlternarTrayectoria, onBorrarTrayectoria,
+  referencias, ejercicio, nombreCliente,
 }) {
   const cal = calibracion(anotaciones);
   const tray = trayectoriaDe(anotaciones);
@@ -111,6 +115,12 @@ export default function BarraPanel({
 
       {/* ---------- Resultados ---------- */}
       {resultado && <Resultados resultado={resultado} fase={direccionDe(barra).fase} onIr={onIr} onAlternar={alternarRep} />}
+      {resultado?.incluidas >= 2 && (
+        <RirPersonal
+          resultado={resultado} barra={barra} setBarra={setBarra}
+          referencias={referencias} ejercicio={ejercicio} nombreCliente={nombreCliente}
+        />
+      )}
     </div>
   );
 }
@@ -235,5 +245,81 @@ function ResumenPausas({ reps }) {
       <strong>Pausa arriba:</strong> {f(media)} de media en las primeras; la más larga, {f(larga.pausa)} tras la {larga.n}.ª
       {veces && veces >= 1.5 ? ` (${veces.toFixed(1).replace('.', ',')} veces más).` : '.'}
     </p>
+  );
+}
+
+/**
+ * RIR con la velocidad mínima del cliente: la app aprende de sus series anteriores del mismo ejercicio (con el RIR
+ * que anotó) a qué velocidad llega al fallo, y estima cuántas repeticiones le quedaban en esta.
+ */
+function RirPersonal({ resultado, barra, setBarra, referencias, ejercicio, nombreCliente }) {
+  const validas = resultado.reps.filter((r) => r.incluida);
+  const ms = (v) => `${v.toFixed(2).replace('.', ',')} m/s`;
+  const declarado = barra.rirDeclarado;
+  const enCarpeta = referencias != null;
+  const vmin = enCarpeta ? velocidadMinima(referencias) : null;
+  const vUltima = resultado.unidad ? validas[validas.length - 1].vMedia : null;
+  const caida = resultado.unidad ? caidaPorRep(validas) : null;
+  const rir = vmin ? rirPorVelocidad(vUltima, caida, vmin.v) : null;
+  const rirTexto = rir == null ? '—' : rir < 0.5 ? '0' : rir > 6 ? 'más de 6' : String(Math.round(rir));
+
+  let comparacion = null;
+  if (rir != null && declarado != null) {
+    const d = Math.round(rir) - declarado;
+    if (Math.abs(d) <= 1) comparacion = `El cliente anotó RIR ${declarado}: coincide con la velocidad.`;
+    else if (d < 0) comparacion = `El cliente anotó RIR ${declarado}, pero por velocidad le quedaban ≈ ${rirTexto}: estaba más cerca del fallo de lo que cree.`;
+    else comparacion = `El cliente anotó RIR ${declarado}, pero por velocidad le quedaban ≈ ${rirTexto}: tenía más reserva de la que cree.`;
+  }
+
+  return (
+    <section className="bloque">
+      <h3>RIR con su velocidad mínima</h3>
+      <label className="fila">
+        <span>RIR que anotó el cliente en esta serie:</span>
+        <select
+          value={declarado ?? ''}
+          onChange={(e) => setBarra((b) => ({ ...b, rirDeclarado: e.target.value === '' ? null : Number(e.target.value) }))}
+        >
+          <option value="">Sin anotar</option>
+          {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 5 ? '5 o más' : n}</option>)}
+        </select>
+      </label>
+      {!resultado.unidad ? (
+        <p className="ayuda">Necesita la velocidad en m/s: mide la referencia (paso 3).</p>
+      ) : !enCarpeta ? (
+        <p className="ayuda">Solo funciona en análisis guardados en la ficha de un cliente: aprende de sus series anteriores del mismo ejercicio.</p>
+      ) : !vmin ? (
+        <p className="ayuda">
+          Todavía no hay referencias de <strong>{ejercicio}</strong>{nombreCliente ? ` para ${nombreCliente}` : ''}. Cada serie que guardes con la
+          referencia medida y el <strong>RIR que anotó el cliente (mejor 0, 1 o 2)</strong> le enseña a la app a qué velocidad llega al fallo.
+          Con una ya funciona; con 3 o más es más fiable. Esta serie servirá de referencia para las próximas.
+        </p>
+      ) : (
+        <>
+          <div className="resultado-grande">
+            <span className="tenue">RIR estimado</span>
+            <strong>{rirTexto}</strong>
+          </div>
+          <p className="ayuda">
+            Última repetición: <strong>{ms(vUltima)}</strong>. Su velocidad mínima en {ejercicio}: <strong>{ms(vmin.v)}</strong>{' '}
+            (de {vmin.n} serie{vmin.n > 1 ? 's' : ''} anterior{vmin.n > 1 ? 'es' : ''}). Al final de la serie pierde unos{' '}
+            {caida ? ms(caida) : '—'} por repetición.
+          </p>
+          {comparacion && <p className="nivel-esfuerzo">{comparacion}</p>}
+          <details>
+            <summary>Series de referencia</summary>
+            <ul className="ayuda">
+              {vmin.series.map((x) => (
+                <li key={x.carpeta}>{x.fecha}: última rep {ms(x.vUltima)} con RIR {x.rir} → velocidad mínima {ms(x.vmin)}</li>
+              ))}
+            </ul>
+          </details>
+          <p className="ayuda">
+            Orientativo (±1 rep). Funciona mejor con el mismo tipo de serie (cargas parecidas) y la referencia medida en todas.
+            {vmin.n < 3 && ' Con pocas referencias, tómalo con cautela.'}
+          </p>
+        </>
+      )}
+    </section>
   );
 }

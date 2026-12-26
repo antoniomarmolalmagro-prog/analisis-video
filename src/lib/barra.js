@@ -13,7 +13,7 @@
 
 import { videoAuxiliar, buscar } from './exportar.js';
 
-export const BARRA_VACIA = { factorLento: 1, refCm: 45, direccion: 'arriba', excluidas: [], incluidasAMano: [] };
+export const BARRA_VACIA = { factorLento: 1, refCm: 45, direccion: 'arriba', excluidas: [], incluidasAMano: [], rirDeclarado: null };
 
 /**
  * Hacia dónde va la fase de esfuerzo (concéntrica) en la imagen.
@@ -381,8 +381,60 @@ export function resumenBarra(doc) {
     perdida: a.perdida,
     v1: a.unidad ? validas[0].vMedia : null,
     vUltima: a.unidad ? validas[validas.length - 1].vMedia : null,
+    caida: a.unidad ? caidaPorRep(validas) : null,     // m/s que pierde por repetición al final de la serie
+    rir: doc.barra?.rirDeclarado ?? null,             // RIR que anotó el cliente en su diario
   };
 }
+
+// ---------------------------------------------------------------------------
+// RIR con la velocidad mínima del cliente
+// ---------------------------------------------------------------------------
+// Cada persona llega al fallo en cada ejercicio a una velocidad parecida («velocidad mínima»). Si se conoce,
+// el RIR de una serie sale de cuánto le falta a la última repetición para llegar a esa velocidad, sabiendo
+// cuánta velocidad pierde por repetición. La velocidad mínima se aprende de sus series anteriores del mismo
+// ejercicio en las que anotó el RIR (las de RIR 0–2 son las más fiables).
+
+/** Velocidad que se pierde por repetición al final de la serie (m/s): recta por las últimas 5 repeticiones. */
+export function caidaPorRep(validas) {
+  const v = validas.map((r) => r.vMedia);
+  if (v.length < 2) return null;
+  const u = v.slice(-5);
+  const n = u.length, mx = (n - 1) / 2, my = u.reduce((s, x) => s + x, 0) / n;
+  let num = 0, den = 0;
+  u.forEach((y, i) => { num += (i - mx) * (y - my); den += (i - mx) ** 2; });
+  const recta = -num / den;
+  const media = (v[0] - v[v.length - 1]) / (v.length - 1);
+  // Si al final la velocidad apenas cae (o sube), se usa la caída media de toda la serie.
+  const c = recta > 0.005 ? recta : media;
+  return c > 0.005 ? c : null;
+}
+
+/**
+ * Velocidad mínima a partir de series anteriores: [{ vUltima, caida, rir, fecha }].
+ * Devuelve { v, n, series } o null.
+ */
+export function velocidadMinima(referencias) {
+  const series = [];
+  for (const r of referencias) {
+    if (r.vUltima == null || r.rir == null || r.rir > 2) continue;
+    if (r.rir > 0 && !r.caida) continue;
+    series.push({ ...r, vmin: r.vUltima - r.rir * (r.caida || 0) });
+  }
+  if (!series.length) return null;
+  const xs = series.map((x) => x.vmin).sort((a, b) => a - b);
+  const m = xs.length >> 1;
+  const v = xs.length % 2 ? xs[m] : (xs[m - 1] + xs[m]) / 2;
+  return v > 0 ? { v, n: series.length, series } : null;
+}
+
+/** RIR estimado: cuántas repeticiones más harían falta para bajar de la última a la velocidad mínima. */
+export function rirPorVelocidad(vUltima, caida, vmin) {
+  if (vUltima == null || !caida || vmin == null) return null;
+  return Math.max(0, (vUltima - vmin) / caida);
+}
+
+/** Para comparar nombres de ejercicio («Press banca» = «press  Banca»). */
+export const claveEjercicio = (e) => (e || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /**
  * Nivel de esfuerzo y RIR aproximado a partir de la pérdida de velocidad (en %).

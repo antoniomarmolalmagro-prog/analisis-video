@@ -107,7 +107,7 @@ export default function CarreraPanel({
           {hayBucle ? ' Solo analiza el tramo del bucle (A–B).' : ' Si una parte del vídeo es cámara lenta y otra no, marca antes con el bucle (A–B) solo la parte lenta.'}
           {' '}Necesita la cámara quieta y los pies visibles. <strong>Revisa después las marcas</strong>: la IA puede fallar algún fotograma.
         </p>
-        <button className="btn" onClick={onAnalizarAuto} disabled={analizando}>
+        <button className="btn-primario" onClick={onAnalizarAuto} disabled={analizando}>
           {analizando ? 'Analizando…' : carrera.eventos.some((e) => e.auto) ? 'Repetir análisis automático' : 'Analizar carrera (automático)'}
         </button>
         {avisosAuto?.factorSugerido && avisosAuto.factorSugerido !== carrera.factorLento && (

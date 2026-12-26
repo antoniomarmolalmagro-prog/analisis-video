@@ -6,6 +6,7 @@ import {
 import { cargarAnalisis, claveVideo } from '../lib/storage.js';
 import FormCliente from './FormCliente.jsx';
 import GraficaEvolucion, { fechaCorta } from './GraficaEvolucion.jsx';
+import { nombreTipoSalto } from '../lib/salto.js';
 
 export default function FichaCliente({ cliente, onVolver, onAbrirAnalisis, onClienteCambiado, docVacio }) {
   const [analisis, setAnalisis] = useState(null); // null = cargando
@@ -105,6 +106,13 @@ export default function FichaCliente({ cliente, onVolver, onAbrirAnalisis, onCli
                   {a.resumen?.secundarias > 0 && <span className="chip mini prio-c-secundaria">{a.resumen.secundarias} secundaria{a.resumen.secundarias > 1 ? 's' : ''}</span>}
                   {a.resumen?.positivos > 0 && <span className="chip mini prio-c-positivo">{a.resumen.positivos} positivo{a.resumen.positivos > 1 ? 's' : ''}</span>}
                   {a.resumen?.cadencia && <span className="chip mini">{Math.round(a.resumen.cadencia)} ppm</span>}
+                  {a.resumen?.salto && (
+                    <span className="chip mini">
+                      {nombreTipoSalto(a.resumen.salto.tipo)} {a.resumen.salto.mejor.toFixed(1).replace('.', ',')} cm
+                      {a.resumen.salto.rsi != null ? ` · RSI ${a.resumen.salto.rsi.toFixed(2).replace('.', ',')}` : ''}
+                    </span>
+                  )}
+                  {a.resumen?.barra?.rir != null && <span className="chip mini">RIR anotado {a.resumen.barra.rir}</span>}
                   {a.resumen?.barra && (
                     <span className="chip mini">
                       {a.resumen.barra.reps} reps{a.resumen.barra.perdida != null ? ` · pérdida ${Math.round(a.resumen.barra.perdida)} %` : ''}
@@ -212,7 +220,20 @@ function Evolucion({ analisis }) {
     if (v1.length) graficasBarra.push(<GraficaEvolucion key={`v-${ej}`} titulo={`Velocidad 1.ª rep. · ${ej}`} unidad="m/s" decimales={2} puntos={v1} ayuda="Con el mismo peso, más velocidad = más fuerte." />);
   }
 
-  const hayGraficas = cadencia.length || overstride.length || tibia.length || graficasBarra.length;
+  // Saltos: una gráfica por tipo (altura del mejor salto), más RSI y asimetría si los hay.
+  const graficasSalto = [];
+  const conSalto = cronologico.filter((a) => a.resumen?.salto);
+  for (const tipo of [...new Set(conSalto.map((a) => a.resumen.salto.tipo))]) {
+    const lista = conSalto.filter((a) => a.resumen.salto.tipo === tipo);
+    graficasSalto.push(<GraficaEvolucion key={`s-${tipo}`} titulo={`${nombreTipoSalto(tipo)} · mejor salto`} unidad="cm" decimales={1}
+      puntos={lista.map((a) => ({ fecha: a.fecha, valor: a.resumen.salto.mejor }))} ayuda="Una bajada de más de un 5 % respecto a lo habitual puede indicar fatiga." />);
+    const rsi = lista.filter((a) => a.resumen.salto.rsi != null);
+    if (rsi.length) graficasSalto.push(<GraficaEvolucion key={`r-${tipo}`} titulo="RSI (índice de fuerza reactiva)" unidad="" decimales={2} puntos={rsi.map((a) => ({ fecha: a.fecha, valor: a.resumen.salto.rsi }))} />);
+    const asim = lista.filter((a) => a.resumen.salto.asimetria != null);
+    if (asim.length) graficasSalto.push(<GraficaEvolucion key={`a-${tipo}`} titulo="Asimetría en salto a una pierna" unidad="%" puntos={asim.map((a) => ({ fecha: a.fecha, valor: a.resumen.salto.asimetria }))} ayuda="Más bajo = más igualadas. Más de un 10 %, a vigilar." />);
+  }
+
+  const hayGraficas = cadencia.length || overstride.length || tibia.length || graficasBarra.length || graficasSalto.length;
   const hayCorrecciones = cronologico.some((a) => a.resumen && Object.keys(a.resumen.etiquetas || {}).length);
   if (!hayGraficas && !hayCorrecciones) return null;
 
@@ -227,6 +248,7 @@ function Evolucion({ analisis }) {
           )}
           {tibia.length > 0 && <GraficaEvolucion titulo="Ángulo de la tibia en el contacto" unidad="°" puntos={tibia} />}
           {graficasBarra}
+          {graficasSalto}
         </div>
       ) : null}
       {hayCorrecciones && Object.entries(porEjercicio).map(([ej, lista]) => <Correcciones key={ej} ejercicio={ej} lista={lista} />)}

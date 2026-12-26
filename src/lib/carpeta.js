@@ -17,6 +17,7 @@ import { leerAudio, guardarAudio } from './audioDB.js';
 import { calcularCarrera } from './carrera.js';
 import { medidaOverstride, textoMedida } from './draw.js';
 import { resumenBarra } from './barra.js';
+import { calcularSaltos } from './salto.js';
 
 export const VERSION_FORMATO = 1;
 
@@ -25,7 +26,7 @@ export const carpetasDisponibles = typeof window !== 'undefined' && 'showDirecto
 
 export const EJERCICIOS = [
   'Sentadilla', 'Peso muerto', 'Peso muerto rumano', 'Press banca', 'Press militar',
-  'Remo con barra', 'Dominadas', 'Hip thrust', 'Zancada', 'Carrera',
+  'Remo con barra', 'Dominadas', 'Hip thrust', 'Zancada', 'Carrera', 'Salto CMJ', 'Saltos reactivos (RSI)',
 ];
 
 /** El tipo de análisis que corresponde a un ejercicio. */
@@ -295,6 +296,10 @@ export function resumir(doc) {
   }
   const barra = doc.tipo !== 'carrera' ? resumenBarra(doc) : null;
   if (barra) resumen.barra = barra;
+  if (doc.tipo !== 'carrera' && doc.salto?.eventos?.length) {
+    const s = calcularSaltos(doc.salto).resumen;
+    if (s) resumen.salto = s;
+  }
   if (doc.tipo === 'carrera' && doc.carrera) {
     const r = calcularCarrera(doc.carrera);
     resumen.cadencia = r.cadencia;

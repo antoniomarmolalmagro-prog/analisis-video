@@ -10,7 +10,7 @@ import Comparar from './components/Comparar.jsx';
 import CarreraPanel from './components/CarreraPanel.jsx';
 import Inicio from './components/Inicio.jsx';
 import FichaCliente from './components/FichaCliente.jsx';
-import { abrirAnalisis, guardarAnalisisCarpeta, cambiarVideoAnalisis } from './lib/carpeta.js';
+import { abrirAnalisis, guardarAnalisisCarpeta, cambiarVideoAnalisis, listarAnalisis } from './lib/carpeta.js';
 import Recortar from './components/Recortar.jsx';
 import { recortarDoc } from './lib/recortar.js';
 import { descargar } from './lib/exportar.js';
@@ -24,7 +24,9 @@ import { leer as leerBD, escribir as escribirBD, borrar as borrarBD } from './li
 import Exportar, { guardarODescargar, nombreBase } from './components/Exportar.jsx';
 import { useRevision } from './hooks/useRevision.js';
 import BarraPanel from './components/BarraPanel.jsx';
-import { BARRA_VACIA, seguirBarra, analizarBarra, trayectoriaDe } from './lib/barra.js';
+import SaltoPanel from './components/SaltoPanel.jsx';
+import { SALTO_VACIO, detectarSaltos, esEjercicioSalto, calcularSaltos } from './lib/salto.js';
+import { BARRA_VACIA, seguirBarra, analizarBarra, trayectoriaDe, claveEjercicio } from './lib/barra.js';
 import { uid } from './lib/time.js';
 import { CARRERA_VACIA, ETIQUETAS_CARRERA_POR_DEFECTO, calcularCarrera } from './lib/carrera.js';
 import { detectarContactos, oscilacionVertical } from './lib/contactos.js';
@@ -34,13 +36,14 @@ import {
 } from './lib/storage.js';
 
 // Documento del análisis: tipo ('fuerza' | 'carrera'), dibujos, notas y datos de carrera.
-const DOC_VACIO = { tipo: 'fuerza', anotaciones: [], notas: [], carrera: CARRERA_VACIA, barra: BARRA_VACIA };
+const DOC_VACIO = { tipo: 'fuerza', anotaciones: [], notas: [], carrera: CARRERA_VACIA, barra: BARRA_VACIA, salto: SALTO_VACIO };
 const FPS_OPCIONES = [24, 25, 30, 50, 60, 120, 240];
 // Completa documentos guardados con versiones anteriores (sin tipo o sin datos de carrera).
 const normalizar = (d) => ({
   ...DOC_VACIO, ...d,
   carrera: { ...CARRERA_VACIA, ...(d?.carrera || {}) },
   barra: { ...BARRA_VACIA, ...(d?.barra || {}) },
+  salto: { ...SALTO_VACIO, ...(d?.salto || {}) },
 });
 
 export default function App() {
@@ -178,7 +181,10 @@ export default function App() {
     setBucle(false);
     // Lo que acaba de leerse de la carpeta no hace falta volver a escribirlo.
     ultimoGuardado.current = datos && !usarNavegador ? JSON.stringify({ doc: normalizar(datos.doc), entrada: datos.entrada ?? null, salida: datos.salida ?? null }) : null;
-    if (datos) setPestaña(normalizar(fuente?.doc || DOC_VACIO).tipo === 'carrera' ? 'carrera' : 'notas');
+    if (datos) {
+      const d = normalizar(fuente?.doc || DOC_VACIO);
+      setPestaña(d.tipo === 'carrera' ? 'carrera' : d.salto.eventos.length || esEjercicioSalto(analisis?.ejercicio) ? 'salto' : 'notas');
+    }
   };
 
   // Abrir un análisis guardado en la carpeta de un cliente.
@@ -617,6 +623,66 @@ export default function App() {
   const continuarRef = useRef(false);
   const cancelarSeguimiento = useRef(false);
   const resultadoBarra = useMemo(() => (doc.tipo === 'fuerza' ? analizarBarra(doc) : null), [doc]);
+  // Series anteriores del mismo ejercicio de este cliente (para su velocidad mínima y su RIR).
+  const [referenciasBarra, setReferenciasBarra] = useState(null);
+  useEffect(() => {
+    setReferenciasBarra(null);
+    if (!cliente || !analisisCarpeta) return;
+    let vivo = true;
+    const ej = claveEjercicio(analisisCarpeta.ejercicio);
+    listarAnalisis(cliente).then((lista) => {
+      if (!vivo) return;
+      setReferenciasBarra(lista
+        .filter((a) => a.carpeta !== analisisCarpeta.carpeta && claveEjercicio(a.ejercicio) === ej && a.resumen?.barra)
+        .map((a) => ({ fecha: a.fecha, carpeta: a.carpeta, ...a.resumen.barra })));
+    }).catch(() => vivo && setReferenciasBarra([]));
+    return () => { vivo = false; };
+  }, [cliente, analisisCarpeta]);
+
+  // --- Salto ---
+  const setSalto = useCallback((f) => cambiar((d) => ({ ...d, salto: f(d.salto) })), [cambiar]);
+  const resultadoSalto = useMemo(() => (doc.tipo !== 'carrera' && doc.salto.eventos.length ? calcularSaltos(doc.salto) : null), [doc]);
+  const marcarSalto = useCallback((tipo) => {
+    const t = videoRef.current?.currentTime ?? 0;
+    setSalto((s) => ({ ...s, eventos: [...s.eventos, { id: uid(), t, tipo }] }));
+    mostrarAviso(tipo === 'despegue' ? 'Despegue' : 'Aterrizaje');
+  }, [setSalto, mostrarAviso]);
+  const [analizandoSalto, setAnalizandoSalto] = useState(false);
+  const [avisosSalto, setAvisosSalto] = useState(null);
+  const detectarSaltosAuto = async () => {
+    if (analizandoSalto || detectando) return;
+    const manuales = doc.salto.eventos.filter((e) => !e.auto);
+    if (manuales.length && !window.confirm(`Tienes ${manuales.length} marcas puestas a mano. Se conservan y se añaden las de la app. ¿Seguir?`)) return;
+    setAnalizandoSalto(true);
+    try {
+      const hayBucle = entrada != null && salida != null;
+      let esq = esqueleto;
+      if (!esq) {
+        mostrarAviso('Detectando el esqueleto…');
+        esq = await detectar(hayBucle, true);
+        if (!esq) return;
+      }
+      const r = detectarSaltos(esq, {
+        factorLento: doc.salto.factorLento, ini: hayBucle ? entrada : null, fin: hayBucle ? salida : null, unipodal: doc.salto.tipo === 'unipodal',
+      });
+      setAvisosSalto(r.avisos);
+      setSalto((s) => ({ ...s, eventos: [...manuales, ...r.eventos].sort((a, b) => a.t - b.t) }));
+      mostrarAviso(`${r.eventos.length / 2} saltos detectados. Revisa las marcas.`);
+    } finally {
+      setAnalizandoSalto(false);
+    }
+  };
+  // Tests de salto anteriores del cliente (para comparar y detectar fatiga).
+  const [historialSalto, setHistorialSalto] = useState(null);
+  useEffect(() => {
+    setHistorialSalto(null);
+    if (!cliente || !analisisCarpeta) return;
+    let vivo = true;
+    listarAnalisis(cliente).then((lista) => {
+      if (vivo) setHistorialSalto(lista.filter((a) => a.carpeta !== analisisCarpeta.carpeta && a.resumen?.salto).map((a) => ({ fecha: a.fecha, ...a.resumen.salto })));
+    }).catch(() => vivo && setHistorialSalto([]));
+    return () => { vivo = false; };
+  }, [cliente, analisisCarpeta]);
 
   const marcarBarra = (continuar) => {
     continuarRef.current = continuar;
@@ -750,8 +816,8 @@ export default function App() {
         case 'b': alternarBucle(); return;
         case '0': setZoom({ escala: 1, x: 0, y: 0 }); return;
         case 'g': alternarCuadricula(); return;
-        case 'z': if (esCarrera) marcarEvento(e.shiftKey ? 'despegue' : 'contacto', 'izq'); return;
-        case 'x': if (esCarrera) marcarEvento(e.shiftKey ? 'despegue' : 'contacto', 'dcha'); return;
+        case 'z': if (esCarrera) marcarEvento(e.shiftKey ? 'despegue' : 'contacto', 'izq'); else if (pestaña === 'salto') marcarSalto('despegue'); return;
+        case 'x': if (esCarrera) marcarEvento(e.shiftKey ? 'despegue' : 'contacto', 'dcha'); else if (pestaña === 'salto') marcarSalto('aterrizaje'); return;
         case 'n': e.preventDefault(); setPestaña('notas'); setTimeout(() => textareaNotaRef.current?.focus(), 0); return;
         default: {
           const h = HERRAMIENTAS.find((x) => x.tecla.toLowerCase() === tecla && (esCarrera || !x.soloCarrera));
@@ -762,7 +828,7 @@ export default function App() {
     window.addEventListener('keydown', alPulsarTecla);
     return () => window.removeEventListener('keydown', alPulsarTecla);
   }, [url, playPausa, paso, saltar, ir, velocidadRelativa, marcarEntrada, marcarSalida, alternarBucle,
-    deshacer, rehacer, seleccion, borrarAnotacion, entrada, alternarCuadricula, comparando, esCarrera, marcarEvento, verExportar, verRecortar]);
+    deshacer, rehacer, seleccion, borrarAnotacion, entrada, alternarCuadricula, comparando, esCarrera, marcarEvento, verExportar, verRecortar, pestaña, marcarSalto]);
 
   // =====================================================================
   // Arrastrar y soltar un archivo sobre la ventana
@@ -940,6 +1006,11 @@ export default function App() {
                   Barra{resultadoBarra?.incluidas ? ` · ${resultadoBarra.incluidas}` : ''}
                 </button>
               )}
+              {!esCarrera && (
+                <button className={pestaña === 'salto' ? 'activo' : ''} onClick={() => setPestaña('salto')}>
+                  Salto{resultadoSalto?.saltos.length ? ` · ${resultadoSalto.saltos.length}` : ''}
+                </button>
+              )}
               <button className={pestaña === 'dibujos' ? 'activo' : ''} onClick={() => setPestaña('dibujos')}>
                 Dibujos ({doc.anotaciones.length})
               </button>
@@ -974,8 +1045,16 @@ export default function App() {
                 onCancelarSeguimiento={() => { cancelarSeguimiento.current = true; }}
                 onCalibrar={calibrarDisco} onIr={ir}
                 onAlternarTrayectoria={alternarTrayectoria} onBorrarTrayectoria={borrarTrayectoria}
+                referencias={referenciasBarra} ejercicio={analisisCarpeta?.ejercicio} nombreCliente={cliente?.nombre}
               />
-            ) : pestaña === 'notas' || (pestaña === 'barra' && esCarrera) ? (
+            ) : pestaña === 'salto' && !esCarrera ? (
+              <SaltoPanel
+                salto={doc.salto} setSalto={setSalto} tiempo={tiempo} fps={fps} onIr={ir}
+                hayEsqueleto={!!esqueleto} analizando={analizandoSalto || !!detectando} onDetectar={detectarSaltosAuto}
+                avisosAuto={avisosSalto} historial={historialSalto} nombreCliente={cliente?.nombre}
+                hayBucle={entrada != null && salida != null}
+              />
+            ) : pestaña === 'notas' || ((pestaña === 'barra' || pestaña === 'salto') && esCarrera) ? (
               <NotesPanel
                 key={doc.tipo}
                 notas={doc.notas} tiempo={tiempo}
