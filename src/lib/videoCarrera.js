@@ -24,7 +24,7 @@ const mediana = (xs) => {
 };
 
 // Duraciones (segundos del vídeo final)
-const D_PORTADA = 3.2, D_APOYO = 5.5, D_RESUMEN = 9, D_CONCLUSION = 9;
+const D_PORTADA = 3.2, D_APOYO = 5.5, D_RESUMEN = 9, D_CONCLUSION = 9, D_MEJORA = 11;
 
 // Rangos orientativos del semáforo (verde / naranja / rojo)
 export const RANGOS_CARRERA = {
@@ -417,6 +417,55 @@ export async function crearVideoConclusionCarrera({ url, doc, fps, cliente, fech
     negro(a);
   };
 
+  // Plan: cómo lo vamos a mejorar (pasos concretos según lo que haya salido mejorable).
+  const plan = [];
+  const sv = (id, v) => v != null && semaforo(id, v) !== VERDE;
+  const cadMala = d.cadencia && sv('cadencia', d.cadencia);
+  const apoyoMalo = sv('overstride', d.medianas.overstride) || sv('tibia', d.medianas.tibia);
+  // Redactado en primera persona del plural: le habla el entrenador («vamos a…»).
+  if (cadMala) {
+    const c2 = Math.round((d.cadencia * 1.07) / 5) * 5;
+    plan.push({ s1: `Vamos a subir la cadencia hacia ${c2} pasos/min`, s2: 'Lo haremos con música a ese ritmo, en tramos cortos de tiempo' });
+  }
+  if (apoyoMalo) plan.push({ s1: 'Daremos pasos cortos, cayendo bajo la cadera', s2: 'Al subir la cadencia, el pie se acercará solo al cuerpo' });
+  if (cadMala || apoyoMalo) plan.push({ s1: 'El trabajo de pliometría nos ayudará a mejorarlo', s2: 'Apoyos más cortos y reactivos en cada paso' });
+  if (sv('rodilla', d.medianas.rodilla)) plan.push({ s1: 'Trabajaremos un aterrizaje más suave', s2: 'Con la rodilla algo flexionada al tocar la cinta' });
+  if (asim) {
+    const p = asim.masAdelante === 'izq' ? 'izquierda' : 'derecha';
+    plan.push({ s1: `Más adelante, atención a la pierna ${p}`, s2: 'Por si hubiera una descompensación, con trabajo a una pierna' });
+  }
+  if (!plan.length) plan.push({ s1: 'Mantendremos lo que estamos haciendo', s2: 'Tu técnica de apoyo está en buenos rangos' });
+  plan.push({ s1: 'Lo revisaremos en 4–6 semanas', s2: 'Repetiremos el vídeo, en cámara lenta y con el móvil apoyado' });
+
+  const mejora = (t, a) => {
+    ctx.fillStyle = FONDO;
+    ctx.fillRect(0, 0, W, H);
+    enTarjeta(() => {
+      texto('CÓMO LO VAMOS', 480, 100, { f: F(800, 76), col: AMAR, al: 'center' });
+      texto('A MEJORAR', 480, 190, { f: F(800, 76), col: AMAR, al: 'center' });
+      const alto = Math.min(210, 960 / Math.max(1, plan.length));
+      plan.forEach((c, i) => {
+        const q = aparece(t, 0.6 + i * 0.8);
+        if (q <= 0) return;
+        const y = 280 + i * alto;
+        ctx.save();
+        ctx.globalAlpha = q;
+        punto([60, y + 50], AMAR, 52);
+        texto(String(i + 1), 60, y + 68, { f: F(800, 50), col: FONDO, al: 'center' });
+        texto(c.s1, 140, y + 42, { f: cabe(c.s1, 700, 42, 800) });
+        texto(c.s2, 140, y + 94, { f: cabe(c.s2, 400, 32, 800), col: GRIS });
+        ctx.restore();
+      });
+    });
+    negro(a);
+  };
+  // Tipo de letra que hace que el texto quepa en «max» píxeles (lo reduce si hace falta).
+  const cabe = (s, peso, tam, max) => {
+    ctx.font = F(peso, tam);
+    const w = ctx.measureText(s).width;
+    return w <= max ? F(peso, tam) : F(peso, Math.floor((tam * max) / w));
+  };
+
   const portada = (t, img) => {
     fondo(img, 0.6);
     const cy = H / 2;
@@ -444,7 +493,8 @@ export async function crearVideoConclusionCarrera({ url, doc, fps, cliente, fech
   const nPortada = Math.round(D_PORTADA * FPS), nApoyo = Math.round(D_APOYO * FPS);
   const nResumen = filasResumen.length ? Math.round(D_RESUMEN * FPS) : 0;
   const nConclusion = conclusiones.length ? Math.round(D_CONCLUSION * FPS) : 0;
-  const total = nPortada + nCarrera + elegidos.length * nApoyo + nResumen + nConclusion;
+  const nMejora = Math.round(D_MEJORA * FPS);
+  const total = nPortada + nCarrera + elegidos.length * nApoyo + nResumen + nConclusion + nMejora;
   let n = 0;
   const codificar = async () => {
     if (errorCod) throw errorCod;
@@ -484,6 +534,7 @@ export async function crearVideoConclusionCarrera({ url, doc, fps, cliente, fech
     }
     for (let i = 0; i < nResumen; i++) { resumen(i / FPS, entraYSale(i / FPS, D_RESUMEN)); await codificar(); }
     for (let i = 0; i < nConclusion; i++) { conclusion(i / FPS, entraYSale(i / FPS, D_CONCLUSION)); await codificar(); }
+    for (let i = 0; i < nMejora; i++) { mejora(i / FPS, entraYSale(i / FPS, D_MEJORA)); await codificar(); }
 
     await cod.flush();
     muxer.finalize();
