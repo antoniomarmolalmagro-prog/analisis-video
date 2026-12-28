@@ -24,7 +24,7 @@ export const nombreTipoSalto = (v) => (TIPOS_SALTO.find((t) => t.valor === v)?.n
 export const SALTO_VACIO = {
   tipo: 'cmj',
   factorLento: 1,
-  eventos: [], // { id, t, tipo: 'despegue' | 'aterrizaje', lado?: 'izq' | 'dcha', auto?: true }
+  eventos: [], // { id, t, tipo: 'despegue' | 'aterrizaje', lado?: 'izq' | 'dcha', caida?: true (aterrizaje al bajar del cajón), auto?: true }
 };
 
 const altura = (vuelo) => (G * vuelo * vuelo) / 8; // m
@@ -47,10 +47,11 @@ export function calcularSaltos(salto) {
     const vuelo = (sig.t - e.t) / f;
     if (vuelo <= 0.05 || vuelo > 1.2) { avisos.push(`Un salto tiene un vuelo raro (${Math.round(vuelo * 1000)} ms): revisa sus marcas o la velocidad del vídeo.`); continue; }
     const s = { n: saltos.length + 1, despegue: e.t, aterrizaje: sig.t, vuelo, altura: altura(vuelo) * 100, lado: e.lado || null, idD: e.id, idA: sig.id };
-    // Contacto: del aterrizaje anterior a este despegue (saltos repetidos o drop jump), si es corto.
+    // Contacto: del aterrizaje anterior (de otro salto o de la caída del cajón en el drop jump) a este despegue.
+    // Hasta 1,5 s: un drop jump mal hecho (amortiguando mucho) puede pasar casi un segundo en el suelo.
     if (ultimoAterrizaje) {
       const c = (e.t - ultimoAterrizaje.t) / f;
-      if (c > 0.05 && c < 1) { s.contacto = c; s.rsi = (s.altura / 100) / c; }
+      if (c > 0.05 && c < 1.5) { s.contacto = c; s.rsi = (s.altura / 100) / c; s.desdeCaida = !!ultimoAterrizaje.caida; s.tCaida = ultimoAterrizaje.t; }
     }
     saltos.push(s);
     ultimoAterrizaje = sig;
@@ -94,7 +95,7 @@ export function compararConHistorial(resumen, anteriores) {
  * se separa del suelo. Despegue = último fotograma con el pie en el suelo; aterrizaje = primero de vuelta.
  * opciones: { factorLento, ini, fin, unipodal }. Devuelve { eventos, avisos }.
  */
-export function detectarSaltos(esq, { factorLento = 1, ini = null, fin = null, unipodal = false } = {}) {
+export function detectarSaltos(esq, { factorLento = 1, ini = null, fin = null, unipodal = false, reactivo = false } = {}) {
   if (!esq) return { eventos: [], avisos: ['Primero hay que detectar el esqueleto.'] };
   const j0 = ini == null ? 0 : Math.max(0, Math.floor((ini * esq.fps - esq.i0) / esq.paso));
   const j1 = fin == null ? esq.n : Math.min(esq.n, Math.ceil((fin * esq.fps - esq.i0) / esq.paso));
@@ -132,6 +133,7 @@ export function detectarSaltos(esq, { factorLento = 1, ini = null, fin = null, u
 
   const eventos = [];
   const avisos = [];
+  const muestras = []; // { despegue, aterrizaje } en muestras, para buscar la caída del cajón
   const id = () => Math.random().toString(36).slice(2);
   for (let i = 0; i < enAire.length; i++) {
     if (!enAire[i] || (i > 0 && enAire[i - 1])) continue;
@@ -152,9 +154,35 @@ export function detectarSaltos(esq, { factorLento = 1, ini = null, fin = null, u
     let pico = Infinity;
     for (let m = inicio; m <= k; m++) pico = Math.min(pico, y[m]);
     if (suelo - pico < 0.07 * pierna) continue;
+    // La IA tiene que haber visto a la persona en casi todo el salto (si no, son pasos cerca de la cámara,
+    // con el cuerpo cortado, y la mediana rellena huecos inventando un «vuelo»).
+    const desde = Math.max(0, despegue - Math.round(seg(0.3)));
+    let vistos = 0;
+    for (let m = desde; m <= aterrizaje; m++) if (bajo[m] != null) vistos++;
+    if (vistos < 0.8 * (aterrizaje - desde + 1)) continue;
     const lado = unipodal ? pieBajo[despegue] : undefined;
     eventos.push({ id: id(), t: tiempoDe(esq, j0 + despegue), tipo: 'despegue', ...(lado ? { lado } : {}), auto: true });
     eventos.push({ id: id(), t: tiempoDe(esq, j0 + aterrizaje), tipo: 'aterrizaje', auto: true });
+    muestras.push({ despegue, aterrizaje });
+  }
+
+  // Drop jump: antes de cada salto, ¿llegó al suelo cayendo desde un cajón o escalón? Se busca hacia atrás el
+  // primer fotograma de pie en el suelo y se comprueba que justo antes (medio segundo) los pies estaban en alto.
+  // Ese fotograma es el aterrizaje de la caída: desde ahí hasta el despegue es el tiempo de contacto.
+  if (reactivo) {
+    const fino = Math.max(1.5, 0.012 * pierna);
+    const ventana = Math.max(2, Math.round(seg(0.5)));
+    muestras.forEach((m, k) => {
+      let s0 = m.despegue;
+      while (s0 > 0 && y[s0 - 1] != null && y[s0 - 1] >= suelo - fino) s0--;
+      if (k > 0 && s0 <= muestras[k - 1].aterrizaje + 1) return; // viene de otro salto: ya está el aterrizaje
+      let enAlto = false;
+      for (let i = Math.max(0, s0 - ventana); i < s0; i++) if (y[i] != null && y[i] < suelo - 0.08 * pierna) enAlto = true;
+      const contacto = (m.despegue - s0) / (f * muestrasPorSeg);
+      if (!enAlto || contacto < 0.05 || contacto >= 1.5) return;
+      eventos.push({ id: id(), t: tiempoDe(esq, j0 + s0), tipo: 'aterrizaje', caida: true, auto: true });
+    });
+    eventos.sort((a, b) => a.t - b.t);
   }
   if (!eventos.length) avisos.push('No se han encontrado saltos. ¿Se ven los pies en todo el vídeo y la cámara está quieta?');
   if (muestrasPorSeg * f < 100) {

@@ -4,6 +4,7 @@ import { exportarVideo, exportarDisponible, descargar, puntosDePausa } from '../
 import { crearInforme } from '../lib/informe.js';
 import { crearVideoConclusion, motivoSinConclusion } from '../lib/videoConclusion.js';
 import { crearVideoConclusionCarrera, motivoSinConclusionCarrera } from '../lib/videoCarrera.js';
+import { crearVideoConclusionSalto, motivoSinConclusionSalto, hayTestDeSalto } from '../lib/videoSalto.js';
 import { convertirVideo } from '../lib/recortar.js';
 import { guardarArchivoAnalisis } from '../lib/carpeta.js';
 import { revisionDisponible } from '../hooks/useRevision.js';
@@ -68,8 +69,10 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
 
   // Vídeo de conclusión. Fuerza: la serie, la pérdida de velocidad y el RIR aproximado.
   // Carrera: la carrera a cámara lenta, los apoyos con sus medidas, el resumen con semáforo y la conclusión.
+  // Salto: el salto a cámara lenta con el tiempo en el suelo, la gráfica del contacto, el resumen y el plan.
   const esCarrera = doc.tipo === 'carrera';
-  const sinConclusion = esCarrera ? motivoSinConclusionCarrera(doc) : motivoSinConclusion(doc);
+  const esSalto = !esCarrera && hayTestDeSalto(doc) && motivoSinConclusion(doc) != null; // sin barra seguida
+  const sinConclusion = esCarrera ? motivoSinConclusionCarrera(doc) : esSalto ? motivoSinConclusionSalto(doc) : motivoSinConclusion(doc);
   const crearConclusion = async () => {
     setError(null);
     cancelar.current = false;
@@ -82,6 +85,8 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
       };
       const { blob, avisos } = esCarrera
         ? await crearVideoConclusionCarrera(opciones)
+        : esSalto
+        ? await crearVideoConclusionSalto(opciones)
         : await crearVideoConclusion({ ...opciones, ejercicio });
       const g = await guardarODescargar(analisis, `${base}_conclusion.mp4`, blob);
       setResultado((r) => ({ ...r, conclusion: { url: URL.createObjectURL(blob), blob, ...g, avisos } }));
@@ -236,6 +241,12 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
               los contactos»). Incluye la carrera a cámara lenta, dos apoyos congelados con las líneas, un resumen con semáforo y la
               conclusión. Si has corregido algún punto con «Mover», usa tu corrección. Sale en vertical u horizontal según el vídeo.
             </p>
+          ) : esSalto ? (
+            <p className="ayuda">
+              Se crea con las marcas de la pestaña «Salto»: un salto a cámara lenta con el <strong>tiempo en el suelo</strong>
+              frente al objetivo (menos de 0,25 s en un salto reactivo), la gráfica del contacto de cada salto, un resumen con
+              semáforo (contacto, RSI y altura), la conclusión y «Cómo lo vamos a mejorar». Sale en vertical u horizontal según el vídeo.
+            </p>
           ) : (
             <p className="ayuda">
               Se crea solo a partir del seguimiento de la barra: la serie con la trayectoria y la velocidad de cada repetición,
@@ -249,7 +260,7 @@ export default function Exportar({ url, doc, fps, entrada, salida, archivo, anal
             <p className="ayuda"><strong>No disponible:</strong> {sinConclusion}</p>
           ) : (
             <>
-              {!esCarrera && (
+              {!esCarrera && !esSalto && (
                 <div className="opciones-export">
                   <label>
                     <span>Ejercicio (sale en la portada)</span>

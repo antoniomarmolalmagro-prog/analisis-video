@@ -61,6 +61,7 @@ export default function SaltoPanel({
         <p className="ayuda">
           Avanza fotograma a fotograma (⏮︎ ⏭︎). <strong>Despegue</strong>: el último fotograma con la punta del pie en el suelo.{' '}
           <strong>Aterrizaje</strong>: el primero en que vuelve a tocarlo.
+          {reactivo && <> En el <strong>drop jump</strong>, marca también con «Aterrizaje» el primer fotograma en que toca el suelo al bajar del cajón: desde ahí cuenta el tiempo de contacto.</>}
         </p>
         <div className="botones-eventos">
           {unipodal ? (
@@ -129,7 +130,7 @@ export default function SaltoPanel({
             </table>
             <p className="ayuda">
               {reactivo
-                ? 'RSI = lo que sube ÷ lo que tarda en el suelo. Más alto = tobillo más reactivo («muelle»), muy ligado a la economía de carrera. En saltos repetidos, el contacto va del aterrizaje anterior al despegue.'
+                ? 'RSI = lo que sube ÷ lo que tarda en el suelo. Más alto = tobillo más reactivo («muelle»), muy ligado a la economía de carrera. En saltos repetidos, el contacto va del aterrizaje anterior al despegue; en el drop jump, desde que toca el suelo al bajar del cajón. En un trabajo reactivo se busca menos de 250 ms en el suelo.'
                 : 'Para controlar la fatiga compara siempre el mismo tipo de salto, a la misma hora y tras el mismo calentamiento. Diferencias de menos de un 5 % son normales de un día a otro.'}
             </p>
           </>
@@ -146,7 +147,7 @@ export default function SaltoPanel({
               <div key={e.id} className={`evento ${e.tipo === 'despegue' ? 'izq' : 'dcha'}`}>
                 <button className="enlace" onClick={() => onIr(e.t)}>{formatTime(e.t, 2)}</button>
                 <span>
-                  {e.tipo === 'despegue' ? 'Despegue' : 'Aterrizaje'}{e.lado ? (e.lado === 'izq' ? ' izq.' : ' dcho.') : ''}
+                  {e.tipo === 'despegue' ? 'Despegue' : e.caida ? 'Aterrizaje de la caída' : 'Aterrizaje'}{e.lado ? (e.lado === 'izq' ? ' izq.' : ' dcho.') : ''}
                   {e.auto && <small className="tenue"> · app</small>}
                 </span>
                 <span className="acciones-evento">

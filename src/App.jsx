@@ -663,7 +663,7 @@ export default function App() {
         if (!esq) return;
       }
       const r = detectarSaltos(esq, {
-        factorLento: doc.salto.factorLento, ini: hayBucle ? entrada : null, fin: hayBucle ? salida : null, unipodal: doc.salto.tipo === 'unipodal',
+        factorLento: doc.salto.factorLento, ini: hayBucle ? entrada : null, fin: hayBucle ? salida : null, unipodal: doc.salto.tipo === 'unipodal', reactivo: doc.salto.tipo === 'reactivo',
       });
       setAvisosSalto(r.avisos);
       setSalto((s) => ({ ...s, eventos: [...manuales, ...r.eventos].sort((a, b) => a.t - b.t) }));
