@@ -6,7 +6,7 @@
 //      busca alrededor de la posición anterior el sitio que más se le parece
 //      (correlación cruzada normalizada). Así obtiene la posición de la barra en cada instante.
 //   3. Con esas posiciones calcula las subidas (fases concéntricas), su velocidad media
-//      y la pérdida de velocidad entre la primera y la última repetición.
+//      y la pérdida de velocidad entre la repetición más rápida y la última.
 //
 // La trayectoria se guarda como un dibujo más (tipo 'trayectoria') con sus tiempos,
 // para que se vea en el vídeo, en el vídeo exportado y en el PDF.
@@ -348,9 +348,13 @@ export function analizarBarra(doc) {
 
   const validas = reps.filter((r) => r.incluida);
   validas.forEach((r, i) => { r.n = i + 1; });
-  const v1 = validas[0]?.vMedia;
-  for (const r of validas) r.perdida = v1 ? ((v1 - r.vMedia) / v1) * 100 : null;
-  const perdida = validas.length >= 2 ? validas[validas.length - 1].perdida : null;
+  // Referencia: la repetición más rápida (lo habitual en entrenamiento por velocidad; la 1.ª a veces sale
+  // lenta porque se arranca desde parado). La pérdida de cada repetición se cuenta desde ella.
+  let ref = validas[0] || null;
+  for (const r of validas) if (r.vMedia > ref.vMedia) ref = r;
+  const vRef = ref?.vMedia;
+  for (const r of validas) r.perdida = vRef && r.n >= ref.n ? ((vRef - r.vMedia) / vRef) * 100 : null;
+  const perdida = validas.length >= 2 && ref !== validas[validas.length - 1] ? validas[validas.length - 1].perdida : validas.length >= 2 ? 0 : null;
 
   // Pausa arriba: desde que termina la subida de una repetición hasta que empieza a bajar para la siguiente.
   // Se busca el punto más bajo entre las dos subidas; la bajada empieza la última vez que la barra está
@@ -368,7 +372,7 @@ export function analizarBarra(doc) {
     for (let i = a; i <= iBajo; i++) if (y[i] >= alto - 0.05 * amp) iBaja = i;
     validas[k].pausa = Math.max(0, t[iBaja] - t[a]); // segundos reales
   }
-  return { reps, unidad: mPorPx ? 'm/s' : null, perdida, incluidas: validas.length, calibrada: !!cal };
+  return { reps, unidad: mPorPx ? 'm/s' : null, perdida, incluidas: validas.length, calibrada: !!cal, ref: ref ? { n: ref.n, vMedia: ref.vMedia } : null };
 }
 
 /** Resumen corto para el historial del cliente. */
@@ -379,7 +383,7 @@ export function resumenBarra(doc) {
   return {
     reps: a.incluidas,
     perdida: a.perdida,
-    v1: a.unidad ? validas[0].vMedia : null,
+    v1: a.unidad ? a.ref.vMedia : null,                // velocidad de la repetición más rápida
     vUltima: a.unidad ? validas[validas.length - 1].vMedia : null,
     caida: a.unidad ? caidaPorRep(validas) : null,     // m/s que pierde por repetición al final de la serie
     rir: doc.barra?.rirDeclarado ?? null,             // RIR que anotó el cliente en su diario

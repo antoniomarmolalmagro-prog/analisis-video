@@ -217,7 +217,7 @@ function Evolucion({ analisis }) {
     const perdida = conBarra.filter((a) => a.resumen.barra.perdida != null).map((a) => ({ fecha: a.fecha, valor: a.resumen.barra.perdida, etiqueta: `${a.resumen.barra.reps} reps` }));
     const v1 = conBarra.filter((a) => a.resumen.barra.v1 != null).map((a) => ({ fecha: a.fecha, valor: a.resumen.barra.v1 }));
     if (perdida.length) graficasBarra.push(<GraficaEvolucion key={`p-${ej}`} titulo={`Pérdida de velocidad · ${ej}`} unidad="%" puntos={perdida} />);
-    if (v1.length) graficasBarra.push(<GraficaEvolucion key={`v-${ej}`} titulo={`Velocidad 1.ª rep. · ${ej}`} unidad="m/s" decimales={2} puntos={v1} ayuda="Con el mismo peso, más velocidad = más fuerte." />);
+    if (v1.length) graficasBarra.push(<GraficaEvolucion key={`v-${ej}`} titulo={`Velocidad rep. más rápida · ${ej}`} unidad="m/s" decimales={2} puntos={v1} ayuda="Con el mismo peso, más velocidad = más fuerte." />);
   }
 
   // Saltos: una gráfica por tipo (altura del mejor salto), más RSI y asimetría si los hay.

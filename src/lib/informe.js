@@ -102,9 +102,9 @@ export async function crearInforme({ url, doc, fps, cliente, ejercicio, fecha, n
     if (barra?.incluidas) {
       seccion('Velocidad de la barra');
       const validas = barra.reps.filter((r) => r.incluida);
-      const v1 = validas[0].vMedia;
-      const fmtV = (v) => (barra.unidad ? `${v.toFixed(2).replace('.', ',')} m/s` : `${Math.round((v / v1) * 100)} % de la 1.ª`);
-      if (barra.perdida != null) parrafo(`Pérdida de velocidad de la 1.ª a la última repetición: ${Math.round(barra.perdida)} %`, 12, 'bold');
+      const v1 = barra.ref.vMedia; // la repetición más rápida
+      const fmtV = (v) => (barra.unidad ? `${v.toFixed(2).replace('.', ',')} m/s` : `${Math.round((v / v1) * 100)} % de la más rápida`);
+      if (barra.perdida != null) parrafo(`Pérdida de velocidad de la repetición más rápida (${barra.ref.n}.ª) a la última: ${Math.round(barra.perdida)} %`, 12, 'bold');
       const nivel = barra.incluidas >= 2 ? nivelEsfuerzo(barra.perdida) : null;
       if (nivel) parrafo(`Nivel de esfuerzo: ${nivel.nombre} (${nivel.rir}, orientativo)`, 11, 'normal');
       parrafo(`${barra.incluidas} repeticiones. Velocidad media de cada ${direccionDe(doc.barra).fase}:`, 10.5);

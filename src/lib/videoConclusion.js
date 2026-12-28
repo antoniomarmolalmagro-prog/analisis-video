@@ -16,7 +16,7 @@ const entraYSale = (t, t0, t1, d = 0.4) => Math.min(aparece(t, t0, d), 1 - apare
 const coma = (v, d = 2) => v.toFixed(d).replace('.', ',');
 
 // Duración de cada parte (segundos del vídeo final)
-const D_PORTADA = 3.2, D_FINAL_SERIE = 0.8, D_CUENTA = 8.5, D_NIVEL = 9;
+const D_PORTADA = 3.2, D_FINAL_SERIE = 0.8, D_CUENTA = 8.5, D_NIVEL = 9, D_CONCLUSION = 10;
 
 /** ¿Se puede crear el vídeo de conclusión con este análisis? Devuelve null si sí, o el motivo si no. */
 export function motivoSinConclusion(doc) {
@@ -40,14 +40,15 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
   const conUnidad = !!datos.unidad;
   const dir = direccionDe(doc.barra);
   const vertical0 = dir.valor === 'arriba'; // textos de «subida» solo cuando el esfuerzo es hacia arriba
-  const v1 = reps[0].vMedia;
+  const v1 = datos.ref.vMedia; // la repetición más rápida: referencia de la pérdida
+  const nRef = datos.ref.n;
   const ultima = reps[reps.length - 1];
   const perdida = Math.round(datos.perdida);
   const nivel = nivelEsfuerzo(datos.perdida);
-  // Etiqueta de cada velocidad: en m/s si se midió el disco, si no en % de la 1.ª repetición.
+  // Etiqueta de cada velocidad: en m/s si se midió el disco, si no en % de la repetición más rápida.
   const etiquetaV = (v) => (conUnidad ? coma(v) : `${Math.round((v / v1) * 100)}`);
   const etiquetaVLarga = (v) => (conUnidad ? `${coma(v)} m/s` : `${Math.round((v / v1) * 100)} %`);
-  if (!conUnidad) avisos.push('No se midió el disco: las velocidades salen en % de la 1.ª repetición (la pérdida es igual de exacta).');
+  if (!conUnidad) avisos.push('No se midió el disco: las velocidades salen en % de la repetición más rápida (la pérdida es igual de exacta).');
 
   const video = await videoAuxiliar(url);
   const vw = video.videoWidth, vh = video.videoHeight, duracion = video.duration;
@@ -151,7 +152,7 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
     ctx.scale(panelK, panelK);
     const w = 960, h = 480;
     tarjeta(0, 0, w, h);
-    texto(`Velocidad de cada ${vertical0 ? 'subida' : 'repetición'} ${conUnidad ? '(m/s)' : '(% de la 1.ª)'}`, 50, 80, { f: F(700, 44) });
+    texto(`Velocidad de cada ${vertical0 ? 'subida' : 'repetición'} ${conUnidad ? '(m/s)' : '(% de la mejor)'}`, 50, 80, { f: F(700, 44) });
     const N = reps.length, base = h - 90, escV = 215 / vMax;
     const hueco = N > 8 ? 14 : 30, bw = Math.min(120, (w - 100 - hueco * (N - 1)) / N), gx = (w - (N * bw + (N - 1) * hueco)) / 2;
     const tamNum = Math.min(38, bw * 0.38);
@@ -164,13 +165,13 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
       texto(`${i + 1}.ª`, bx + bw / 2, base + 56, { f: F(600, Math.min(34, tamNum)), col: TENUE, al: 'center' });
       if (q <= 0) return;
       const hh = r.vMedia * escV * q;
-      ctx.fillStyle = Math.round(r.perdida) >= 40 ? ROJO : AZUL;
+      ctx.fillStyle = r.perdida != null && r.perdida >= 40 ? ROJO : AZUL;
       rr(bx, base - hh, bw, hh, [12, 12, 0, 0]);
       ctx.fill();
       if (q >= 1) {
         const qa = cl((tv - r.fin) / (0.3 * factor));
         texto(etiquetaV(r.vMedia), bx + bw / 2, base - hh - 20, { f: F(800, tamNum), al: 'center', a: qa });
-        if (i > 0) {
+        if (r.perdida != null && r.n > nRef) {
           const p = Math.round(r.perdida);
           const s = p > 0 ? `−${p}%` : p < 0 ? `+${-p}%` : '0%';
           texto(s, bx + bw / 2, base - hh / 2 + 12, { f: F(800, tamNum * 0.85), col: '#fff', al: 'center', a: qa });
@@ -235,7 +236,7 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
       texto(s1, 90, y, { f: F(600, 48), col: TENUE, a: q });
       texto(s2, 870, y, { f: F(800, 64), col: AZUL, al: 'right', a: q });
     };
-    fila('1.ª repetición', etiquetaVLarga(v1), 270, 0.6);
+    fila(`Más rápida (${nRef}.ª)`, etiquetaVLarga(v1), 270, 0.6);
     fila(`Última (${reps.length}.ª)`, etiquetaVLarga(ultima.vMedia), 380, 1.4);
     const a1 = conUnidad ? coma(v1) : '100', a2 = conUnidad ? coma(ultima.vMedia) : String(Math.round((ultima.vMedia / v1) * 100));
     texto(`(${a1} − ${a2}) ÷ ${a1}`, C, 570, { f: F(700, 60), al: 'center', a: aparece(t, 3) });
@@ -280,6 +281,41 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
     ctx.restore();
   });
 
+  // Conclusión: la importancia de empujar a la máxima velocidad desde la primera repetición.
+  // Si la más rápida no fue la 1.ª, se dice cuánto más lenta salió la 1.ª.
+  const lentaAlInicio = nRef > 1 ? Math.round((1 - reps[0].vMedia / v1) * 100) : 0;
+  const puntosConclusion = [
+    { s1: 'Máxima velocidad desde la 1.ª', s2: ['Cada repetición, lo más rápido posible,', 'también la primera'] },
+    lentaAlInicio >= 5
+      ? { s1: `Hoy la más rápida fue la ${nRef}.ª`, s2: [`La 1.ª salió un ${lentaAlInicio} % más lenta:`, 'ahí había velocidad que no aprovechamos'] }
+      : { s1: 'Hoy arrancaste fuerte', s2: ['La 1.ª ya fue de las más rápidas: así se hace'] },
+    { s1: '¿Por qué importa?', s2: ['Más velocidad = más estímulo de fuerza', 'y una medida del cansancio más fiable'] },
+    { s1: `Esta serie: ${nivel.rir}`, s2: [`${perdida} % de pérdida de velocidad`] },
+  ];
+  const ajusta = (txt, peso, tam, max) => {
+    ctx.font = F(peso, tam);
+    const w = ctx.measureText(txt).width;
+    return w <= max ? F(peso, tam) : F(peso, Math.floor((tam * max) / w));
+  };
+  const conclusionFinal = (t, a) => enTarjeta(() => {
+    tarjeta(0, 0, 960, 1220, a);
+    ctx.save();
+    ctx.globalAlpha *= a;
+    texto('Conclusión', C, 120, { f: F(800, 64), al: 'center' });
+    puntosConclusion.forEach((c, i) => {
+      const y = 230 + i * 245, q = aparece(t, 0.6 + i * 0.9);
+      ctx.save();
+      ctx.globalAlpha *= q;
+      ctx.fillStyle = i === 0 ? AZUL : '#e5e7eb';
+      ctx.beginPath(); ctx.arc(110, y + 30, 36, 0, 7); ctx.fill();
+      texto(String(i + 1), 110, y + 46, { f: F(800, 44), col: i === 0 ? '#fff' : TEXTO, al: 'center' });
+      texto(c.s1, 170, y + 46, { f: ajusta(c.s1, 800, 46, 730) });
+      c.s2.forEach((l, k) => texto(l, 170, y + 100 + k * 46, { f: ajusta(l, 500, 36, 730), col: TENUE }));
+      ctx.restore();
+    });
+    ctx.restore();
+  });
+
   // ---------- Codificador ----------
   const { config, mux } = await elegirCodecVideo(W, H);
   if (mux !== 'avc') avisos.push('Este navegador no tiene H.264: el vídeo se ha creado en VP9 y puede no abrirse en el iPhone.');
@@ -296,7 +332,8 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
 
   const nPortada = Math.round(D_PORTADA * FPS), nFinal = Math.round(D_FINAL_SERIE * FPS);
   const nCuenta = Math.round(D_CUENTA * FPS), nNivel = Math.round(D_NIVEL * FPS);
-  const total = nPortada + nSerie + nFinal + nCuenta + nNivel;
+  const nConclusion = Math.round(D_CONCLUSION * FPS);
+  const total = nPortada + nSerie + nFinal + nCuenta + nNivel + nConclusion;
   let n = 0;
   const codificar = async () => {
     if (errorCod) throw errorCod;
@@ -348,7 +385,13 @@ export async function crearVideoConclusion({ url, doc, fps, ejercicio, cliente, 
     for (let i = 0; i < nNivel; i++) {
       fondo(imgFin, 0.72);
       trayectoria(tFin, 0.35);
-      significado(i / FPS, Math.min(aparece(i / FPS, 0, 0.4), 1));
+      significado(i / FPS, entraYSale(i / FPS, 0, D_NIVEL));
+      await codificar();
+    }
+    for (let i = 0; i < nConclusion; i++) {
+      fondo(imgFin, 0.72);
+      trayectoria(tFin, 0.35);
+      conclusionFinal(i / FPS, Math.min(aparece(i / FPS, 0, 0.4), 1));
       await codificar();
     }
     await cod.flush();

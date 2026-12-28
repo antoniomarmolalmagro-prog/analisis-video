@@ -53,7 +53,7 @@ export default function BarraPanel({
         <p className="ayuda">
           Para ver la velocidad en <strong>m/s</strong>, dibuja una línea sobre algo de tamaño conocido: el diámetro de un disco
           (45 cm en los olímpicos) o, en poleas y mancuernas, el ancho del asa o del disco de la mancuerna. Sin medir nada,
-          la velocidad se muestra en % de la 1.ª repetición; <strong>la pérdida de velocidad sale igual de exacta</strong>.
+          la velocidad se muestra en % de la repetición más rápida; <strong>la pérdida de velocidad sale igual de exacta</strong>.
         </p>
         <div className="fila">
           <label className="grupo">
@@ -126,7 +126,7 @@ export default function BarraPanel({
 }
 
 function Resultados({ resultado, fase, onIr, onAlternar }) {
-  const { reps, unidad, perdida, incluidas } = resultado;
+  const { reps, unidad, perdida, incluidas, ref } = resultado;
   if (!reps.length) {
     return (
       <section className="bloque">
@@ -136,9 +136,9 @@ function Resultados({ resultado, fase, onIr, onAlternar }) {
     );
   }
   const validas = reps.filter((r) => r.incluida);
-  const v1 = validas[0]?.vMedia;
+  const v1 = ref?.vMedia; // la repetición más rápida es el 100 %
   const nivel = incluidas >= 2 ? nivelEsfuerzo(perdida) : null;
-  // Sin medir el disco, las velocidades se expresan en % de la primera repetición.
+  // Sin medir el disco, las velocidades se expresan en % de la repetición más rápida.
   const fmtV = (v) => (unidad ? `${v.toFixed(2).replace('.', ',')} m/s` : v1 ? `${Math.round((v / v1) * 100)} %` : '—');
 
   return (
@@ -146,7 +146,7 @@ function Resultados({ resultado, fase, onIr, onAlternar }) {
       <h3>Repeticiones</h3>
       <div className="resultado-grande">
         <strong>{perdida != null ? `${Math.round(perdida)} %` : '—'}</strong>
-        <span>pérdida de velocidad<br /><span className="tenue">de la 1.ª a la última ({incluidas} reps)</span></span>
+        <span>pérdida de velocidad<br /><span className="tenue">de la más rápida ({ref?.n}.ª) a la última ({incluidas} reps)</span></span>
       </div>
       {nivel && (
         <p className="nivel-esfuerzo" style={{ '--nivel': nivel.color }}>
