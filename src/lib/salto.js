@@ -121,7 +121,7 @@ export function detectarSaltos(esq, { factorLento = 1, ini = null, fin = null, u
   if (validos.length < 10) return { eventos: [], avisos: ['No se ha encontrado a la persona en el vídeo.'] };
   piernas.sort((a, b) => a - b);
   const pierna = piernas[piernas.length >> 1];
-  const suelo = validos[Math.floor(validos.length * 0.75)]; // la mayor parte del vídeo está en el suelo
+  const sueloGlobal = validos[Math.floor(validos.length * 0.75)];
   const tol = 0.03 * pierna; // ≈ 2–3 cm
 
   // Mediana móvil de 3 para quitar saltos sueltos de la IA.
@@ -129,7 +129,36 @@ export function detectarSaltos(esq, { factorLento = 1, ini = null, fin = null, u
     const w = [bajo[i - 1], v, bajo[i + 1]].filter((x) => x != null).sort((a, b) => a - b);
     return w.length ? w[w.length >> 1] : null;
   });
-  const enAire = y.map((v) => v != null && v < suelo - tol);
+  // Nivel del suelo en cada momento. No vale uno solo para todo el vídeo: si la persona se acerca o se aleja de
+  // la cámara, el suelo «se mueve» en la imagen, y en saltos pequeños (pogos) eso los esconde. Se toman los
+  // puntos más bajos de los pies (cada apoyo, máximos locales de y) y se une uno con el siguiente.
+  const radioM = Math.max(2, Math.round(seg(0.15)));
+  const maximos = [];
+  for (let i = 0; i < y.length; i++) {
+    if (y[i] == null) continue;
+    let es = true;
+    for (let k = Math.max(0, i - radioM); k <= Math.min(y.length - 1, i + radioM) && es; k++) if (y[k] != null && y[k] > y[i]) es = false;
+    // En una racha de valores iguales (de pie, quieto) basta con uno de cada pocos.
+    // Solo apoyos en el suelo de verdad: no el cajón o escalón (muy por encima del suelo habitual).
+    if (es && y[i] >= sueloGlobal - 0.2 * pierna && (!maximos.length || i - maximos[maximos.length - 1] > radioM || y[i] !== y[maximos[maximos.length - 1]])) maximos.push(i);
+  }
+  // ¿Se mueve de verdad el suelo en la imagen? Si los apoyos están todos a la misma altura (cámara quieta y la
+  // persona en el sitio), un suelo único es más fiable (no confunde pasos ni el cajón).
+  const vals = maximos.map((i) => y[i]).sort((a, b) => a - b);
+  const seMueve = vals.length >= 4 && vals[Math.floor(vals.length * 0.9)] - vals[Math.floor(vals.length * 0.1)] > 0.08 * pierna;
+  const sueloArr = new Array(y.length);
+  if (!maximos.length || !seMueve) sueloArr.fill(sueloGlobal);
+  else {
+    let m = 0;
+    for (let i = 0; i < y.length; i++) {
+      while (m + 1 < maximos.length && maximos[m + 1] <= i) m++;
+      const a = maximos[m], b = maximos[Math.min(m + 1, maximos.length - 1)];
+      if (i <= a || a === b) sueloArr[i] = y[a];
+      else sueloArr[i] = y[a] + ((y[b] - y[a]) * (i - a)) / (b - a);
+    }
+  }
+  const suelo = (i) => sueloArr[Math.min(sueloArr.length - 1, Math.max(0, i))];
+  const enAire = y.map((v, i) => v != null && v < suelo(i) - tol);
 
   const eventos = [];
   const avisos = [];
@@ -141,11 +170,12 @@ export function detectarSaltos(esq, { factorLento = 1, ini = null, fin = null, u
     while (k + 1 < enAire.length && enAire[k + 1]) k++;
     // El umbral (tol) evita confundir el temblor de la IA con un salto, pero recorta el vuelo: se afina con un
     // umbral más fino, buscando el último fotograma en el suelo antes y el primero después.
-    const fino = Math.max(1.5, 0.012 * pierna);
+    // Con el suelo que se mueve, la IA tiembla más en los apoyos: umbral algo más ancho.
+    const fino = Math.max(1.5, (seMueve ? 0.03 : 0.012) * pierna);
     let despegue = i - 1, aterrizaje = k + 1;
     const inicio = i;
-    while (despegue > 0 && y[despegue] != null && y[despegue] < suelo - fino) despegue--;
-    while (aterrizaje < enAire.length - 1 && y[aterrizaje] != null && y[aterrizaje] < suelo - fino) aterrizaje++;
+    while (despegue > 0 && y[despegue] != null && y[despegue] < suelo(despegue) - fino) despegue--;
+    while (aterrizaje < enAire.length - 1 && y[aterrizaje] != null && y[aterrizaje] < suelo(aterrizaje) - fino) aterrizaje++;
     i = k;
     if (despegue < 0 || aterrizaje >= enAire.length) continue; // cortado por el borde del tramo
     const vuelo = (aterrizaje - despegue) / (f * muestrasPorSeg);
@@ -153,7 +183,7 @@ export function detectarSaltos(esq, { factorLento = 1, ini = null, fin = null, u
     // Debe subir de verdad: al menos 5 cm (≈ 7 % de la pierna).
     let pico = Infinity;
     for (let m = inicio; m <= k; m++) pico = Math.min(pico, y[m]);
-    if (suelo - pico < 0.07 * pierna) continue;
+    if (suelo(inicio) - pico < 0.07 * pierna) continue;
     // La IA tiene que haber visto a la persona en casi todo el salto (si no, son pasos cerca de la cámara,
     // con el cuerpo cortado, y la mediana rellena huecos inventando un «vuelo»).
     const desde = Math.max(0, despegue - Math.round(seg(0.3)));
@@ -174,10 +204,10 @@ export function detectarSaltos(esq, { factorLento = 1, ini = null, fin = null, u
     const ventana = Math.max(2, Math.round(seg(0.5)));
     muestras.forEach((m, k) => {
       let s0 = m.despegue;
-      while (s0 > 0 && y[s0 - 1] != null && y[s0 - 1] >= suelo - fino) s0--;
+      while (s0 > 0 && y[s0 - 1] != null && y[s0 - 1] >= suelo(s0 - 1) - fino) s0--;
       if (k > 0 && s0 <= muestras[k - 1].aterrizaje + 1) return; // viene de otro salto: ya está el aterrizaje
       let enAlto = false;
-      for (let i = Math.max(0, s0 - ventana); i < s0; i++) if (y[i] != null && y[i] < suelo - 0.08 * pierna) enAlto = true;
+      for (let i = Math.max(0, s0 - ventana); i < s0; i++) if (y[i] != null && y[i] < suelo(s0) - 0.08 * pierna) enAlto = true;
       const contacto = (m.despegue - s0) / (f * muestrasPorSeg);
       if (!enAlto || contacto < 0.05 || contacto >= 1.5) return;
       eventos.push({ id: id(), t: tiempoDe(esq, j0 + s0), tipo: 'aterrizaje', caida: true, auto: true });
