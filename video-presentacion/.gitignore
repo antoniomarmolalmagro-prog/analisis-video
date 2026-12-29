@@ -4,5 +4,8 @@ frames/
 salida/
 *.mp4
 *.mov
-# Logo de terceros (Hypnos): se usa solo para la propuesta, no se sube
+# Logo de terceros (Hypnos, Levsport…): se usan solo para la propuesta, no se sube
 marca/hypnos/
+marca/levsport/
+# Capturas con logo de cada centro: se regeneran con montaje/capturar.cjs y recolorear.py
+capturas/levsport/

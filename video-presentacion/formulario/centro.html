@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Evaluación inicial</title>
+<!-- Recreación del formulario de evaluación inicial de Antonio (preguntas reales, sin respuestas) con los colores del centro (?c=<id>). -->
+<script>document.write(`<script src="../centros/${(new URLSearchParams(location.search).get('c')||'levsport').replace(/[^a-z0-9-]/g,'')}.js"><\/script>`)</script>
+<script>{ const h=CENTRO.hojas, r=document.documentElement.style; r.setProperty('--f',h.formFondo); r.setProperty('--a',h.blue); r.setProperty('--l',h.linea); }</script>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:412px; background:var(--f); font-family: Inter, Roboto, Arial, sans-serif; color:#1B1C1F; padding:12px 10px 40px; }
+  .banner { height:120px; border-radius:10px; background:#fff; border:1px solid var(--l);
+            display:flex; align-items:center; justify-content:center; margin-bottom:12px; }
+  .banner img { width:300px; }
+  .card { background:#fff; border-radius:10px; border:1px solid var(--l); padding:22px 20px; margin-bottom:12px; }
+  .top { border-top:10px solid var(--a); }
+  .top h1 { font-size:27px; font-weight:800; line-height:1.15; letter-spacing:.5px; margin-bottom:12px; }
+  .top p { font-size:14px; color:#2b2d31; line-height:1.5; margin-bottom:10px; }
+  .top ul { list-style:none; margin:4px 0 10px 18px; font-size:14px; line-height:1.6; font-weight:600; }
+  .acc { font-size:13px; color:#5f6368; border-top:1px solid #e0e0e0; padding-top:12px; margin-top:6px; }
+  .acc b { color:#1B1C1F; font-weight:600; }
+  .sec { background:var(--a); color:#fff; border-radius:10px 10px 0 0; padding:12px 20px; font-size:17px; font-weight:800; letter-spacing:.5px; text-decoration:underline; text-underline-offset:4px; }
+  .sec + .card { border-radius:0 0 10px 10px; border-top:none; }
+  .q { font-size:16px; line-height:1.35; font-weight:700; margin-bottom:6px; padding-right:14px; position:relative; }
+  .q:after { content:"*"; color:#d93025; position:absolute; right:0; top:0; }
+  .h { font-size:14px; color:#2b2d31; line-height:1.45; white-space:pre-line; margin-bottom:12px; }
+  .ans { border-bottom:1px solid #9aa0a6; color:#70757a; font-size:14px; padding:6px 0 7px; width:100%; margin-top:10px; }
+  .opt { display:flex; align-items:center; gap:14px; font-size:14px; margin:12px 0; }
+  .opt i { width:20px; height:20px; border:2px solid #5f6368; border-radius:3px; flex:none; }
+  .parq { font-size:14px; line-height:1.45; margin:10px 0; }
+  .parq.em { font-weight:700; font-style:italic; }
+</style>
+</head>
+<body>
+  <div class="banner"><script>document.write(`<img src="${CENTRO.logo}">`)</script></div>
+  <div class="card top" id="portada">
+    <h1>EVALUACIÓN INICIAL</h1>
+    <p>Bienvenid@ al equipo,</p>
+    <p>Si estás rellenando este formulario es porque te has decidido a trabajar juntos, y juntos vamos a conseguir tus objetivos de entrenamiento.</p>
+    <p>Mediante este formulario quiero conocerte mucho mejor, y poder evaluar todos los factores de tu contexto que influyen en la programación de tu entrenamiento: objetivos, estilo de vida, disponibilidad, factores de riesgo,...</p>
+    <div id="apartados"><p style="margin-bottom:0">Este formulario se divide en 5 apartados:</p>
+    <ul><li>DATOS PERSONALES</li><li>OBJETIVOS</li><li>ENTRENAMIENTO</li><li>ESTILO DE VIDA</li><li>SALUD</li></ul></div>
+    <p>Por favor, contesta con sinceridad cada pregunta.</p>
+    <div class="acc"><b>Entrenamiento personal online</b> · <script>document.write(CENTRO.nombre)</script> × Antonio Mármol</div>
+  </div>
+
+  <div class="sec">OBJETIVOS</div>
+  <div class="card"><div class="q">¿Por qué empezaste a entrenar?</div><div class="h">Lo que le motivó a poner por primera vez un pie en el gimnasio (Estética, rendimiento, rehabilitación de lesiones, etc.)</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">¿Por qué entrenas ahora?</div><div class="h">Tus objetivos pueden haber cambiado con el tiempo.</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">¿Qué te motiva a hacerlo?</div><div class="h">El por qué dedicas un tiempo y atención importantes, al entrenamiento, alimentación, cuidado de los hábitos, etc.</div><div class="ans">Tu respuesta</div></div>
+
+  <div class="sec">ENTRENAMIENTO</div>
+  <div class="card"><div class="q">¿Cuántos años llevas entrenando de forma seria, llevando un control de tu progreso?</div><div class="h">Una cosa es ir al gimnasio y otra entrenar buscando una mejora, siguiendo un buen plan y con sentido.</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">¿Cuántos días puedes entrenar con <u>total seguridad</u>?</div><div class="h">Si son días fijos indícalos.
+El diseño del plan de entrenamiento se ajustará a este número.</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">Piénsalo bien. El entrenamiento se debe adaptar a tu vida, NUNCA AL CONTRARIO.</div><div class="ans">Tu respuesta</div></div>
+
+  <div class="sec">ESTILO DE VIDA</div>
+  <div class="card"><div class="q">¿Te resulta difícil compaginar tus ocupaciones y relaciones con el entrenamiento? ¿Por qué?</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">¿Cuál es tu nivel de estrés?</div>
+    <div class="opt"><i></i>Sin ningún tipo de estrés</div><div class="opt"><i></i>Poco estrés</div><div class="opt"><i></i>Estrés moderado</div><div class="opt"><i></i>Alto nivel de estrés</div><div class="opt"><i></i>Me siento sobrepasado</div></div>
+  <div class="card"><div class="q">¿Haces alguna actividad que te ayude a gestionarlo mejor?</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">¿Cuánto duermes al día? ¿En qué horarios? ¿Cómo es la calidad de tu descanso? ¿Te despiertas de noche?</div><div class="h">El sueño puede ser un talón de Aquiles en la mayoría de personas. La mayoría no es consciente del enorme impacto que tiene a todos los niveles.</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">¿Cómo ha variado tu peso en estos últimos dos años? ¿Eres propenso a ganar o perder peso?</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">¿Tomas o has tomado suplementos? ¿Cuáles? ¿Por qué?</div><div class="ans">Tu respuesta</div></div>
+
+  <div class="sec">SALUD</div>
+  <div class="card"><div class="q">PAR-Q</div>
+    <div class="parq em">Si alguna de las siguientes preguntas es afirmativa [SÍ] el usuario debería consultar con un profesional médico antes de realizar ejercicio físico de intensidad.</div>
+    <div class="parq">1- ¿Alguna vez su médico le ha indicado que tiene un <b>problema cardiovascular</b> y que solamente puede realizar ejercicio / actividad física si lo refiere un médico?</div>
+    <div class="parq">2- ¿Sufre <b>dolores frecuentes en el pecho</b> cuando realiza algún tipo de actividad física?</div>
+    <div class="parq">3- ¿En el último mes, le ha <b>dolido el pecho</b> cuando NO estaba realizando actividad física?</div>
+    <div class="parq">4- ¿Con frecuencia <b>pierde el equilibrio</b> debido a mareos, o alguna vez ha <b>perdido el conocimiento</b>?</div></div>
+  <div class="card"><div class="q">Sobre tu salud ¿Alguna enfermedad importante? ¿Medicación?</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">Respecto al aparato locomotor, que es nuestro foco de atención: ¿Tienes o has tenido lesiones? ¿Cuáles? ¿Molestias? ¿Dolores?</div><div class="ans">Tu respuesta</div></div>
+  <div class="card"><div class="q">Respecto al aparato locomotor, que es nuestro foco de atención: Indica las lesiones que has tenido en el <u><i>pasado</i></u>.</div><div class="ans">Tu respuesta</div></div>
+</body>
+</html>

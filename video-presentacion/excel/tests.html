@@ -54,6 +54,7 @@
   .z td { border:1px solid #e3e3e3; height:32px; font-size:14px; padding:0 10px; }
 </style>
 <script src="tema-hypnos.js"></script>
+<script src="tema-centro.js"></script>
 </head>
 <body>
 <div class="top">
@@ -117,6 +118,7 @@ if (tab==='Tests') {
   <tr class="hn"><td>Nº</td><td>Test</td><td>Unidad</td><td>Lo deseable</td><td>Mínimo</td><td>Izq / Valor</td><td>Der</td><td>Asimetría</td><td>Izq / Valor</td><td>Der</td><td>Asimetría</td></tr>`;
   for (let [name,col,rows] of SEC) {
     if (Q.has('sinres') && name==='RESISTENCIA') continue;
+    if (window.TEMA) col = name.startsWith('MOVILIDAD') ? TEMA.bloque1 : name.startsWith('FUERZA') ? TEMA.bloque2 : col;
     if (window.HYPNOS) col = name.startsWith('MOVILIDAD') ? '#2F7D6E' : name.startsWith('FUERZA') ? '#D92D72' : col;
     h += `<tr class="sec"><td colspan=${compact?8:11} style="background:${col}">${name}</td></tr>`;
     for (const [n,t,u,d,m,e1,e2,tp] of rows)
