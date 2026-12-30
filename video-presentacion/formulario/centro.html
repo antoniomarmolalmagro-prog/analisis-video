@@ -5,11 +5,11 @@
 <title>Evaluación inicial</title>
 <!-- Recreación del formulario de evaluación inicial de Antonio (preguntas reales, sin respuestas) con los colores del centro (?c=<id>). -->
 <script>document.write(`<script src="../centros/${(new URLSearchParams(location.search).get('c')||'levsport').replace(/[^a-z0-9-]/g,'')}.js"><\/script>`)</script>
-<script>{ const h=CENTRO.hojas, r=document.documentElement.style; r.setProperty('--f',h.formFondo); r.setProperty('--a',h.blue); r.setProperty('--l',h.linea); }</script>
+<script>{ const h=CENTRO.hojas, r=document.documentElement.style; r.setProperty('--f',h.formFondo); r.setProperty('--a',h.blue); r.setProperty('--l',h.linea); if (h.bannerFondo) r.setProperty('--b',h.bannerFondo); }</script>
 <style>
   * { box-sizing:border-box; margin:0; padding:0; }
   body { width:412px; background:var(--f); font-family: Inter, Roboto, Arial, sans-serif; color:#1B1C1F; padding:12px 10px 40px; }
-  .banner { height:120px; border-radius:10px; background:#fff; border:1px solid var(--l);
+  .banner { height:120px; border-radius:10px; background:var(--b,#fff); border:1px solid var(--l);
             display:flex; align-items:center; justify-content:center; margin-bottom:12px; }
   .banner img { width:300px; }
   .card { background:#fff; border-radius:10px; border:1px solid var(--l); padding:22px 20px; margin-bottom:12px; }

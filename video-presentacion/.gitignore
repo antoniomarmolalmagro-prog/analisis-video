@@ -7,5 +7,9 @@ salida/
 # Logo de terceros (Hypnos, Levsport…): se usan solo para la propuesta, no se sube
 marca/hypnos/
 marca/levsport/
+marca/pulso2/
+marca/cordillera/
 # Capturas con logo de cada centro: se regeneran con montaje/capturar.cjs y recolorear.py
 capturas/levsport/
+capturas/pulso2/
+capturas/cordillera/

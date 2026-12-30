@@ -49,7 +49,7 @@
   .tag { position:absolute; left:0; right:0; margin:0 auto; width:fit-content; background:var(--acento); color:var(--sobre); font-weight:900; font-style:italic; text-transform:uppercase;
          font-size:34px; padding:12px 26px; border-radius:14px; box-shadow:6px 6px 0 var(--sombra); white-space:nowrap; }
   .duo { flex-direction:column; gap:26px; } .duo .x { line-height:.8; }
-  .idea { position:absolute; left:64px; right:64px; border-radius:26px; padding:44px 48px; background:#fff; box-shadow:0 20px 60px rgba(20,35,50,.16), inset 0 0 0 3px var(--sombra); }
+  .idea { position:absolute; left:64px; right:64px; border-radius:26px; padding:44px 48px; background:var(--tarjeta); box-shadow:0 20px 60px rgba(20,35,50,.16), inset 0 0 0 3px var(--sombra); }
   .idea.on { background:var(--acento); color:var(--sobre); box-shadow:10px 10px 0 var(--sombra); }
   .idea b { display:block; font-size:62px; line-height:1.05; font-weight:900; font-style:italic; text-transform:uppercase; margin-bottom:14px; }
   .idea span { font-size:38px; line-height:1.3; font-weight:600; }
@@ -60,7 +60,7 @@
   document.write(`<script src="../centros/${ID}.js"><\/script>`);
 </script>
 <script>
-  { const t = CENTRO.tema, v = {fondo:t.fondo,brillo1:t.brillo1,brillo2:t.brillo2,texto:t.texto,texto2:t.texto2,acento:t.acento,sobre:t.sobreAcento,sombra:t.sombra,fuerte:t.fuerte,resalte:t.resalte};
+  { const t = CENTRO.tema, v = {fondo:t.fondo,brillo1:t.brillo1,brillo2:t.brillo2,texto:t.texto,texto2:t.texto2,acento:t.acento,sobre:t.sobreAcento,sombra:t.sombra,fuerte:t.fuerte,resalte:t.resalte,tarjeta:t.tarjeta||'#fff'};
     for (const k in v) document.documentElement.style.setProperty('--'+k, v[k]); }
 </script>
 </head>
@@ -123,12 +123,18 @@ if (CENTRO.objetivo) S(6, `
 
 // Qué suma a lo que el centro ya ofrece
 if (CENTRO.idea) S(6, `
-  ${head('LA IDEA', `Un servicio más<br><span class="box">para ${N}</span>`)}
+  ${head('LA IDEA', `Un servicio más<br><span class="box">para ${CENTRO.idea.para || N}</span>`)}
   <div class="idea" id="i0" style="top:560px"><b>${CENTRO.idea.tuyo[0]}</b><span>${CENTRO.idea.tuyo[1]}</span></div>
   <div class="t" id="mas" style="top:880px;text-align:center;font-size:110px;color:var(--fuerte)">+</div>
   <div class="idea on" id="i1" style="top:1010px"><b>${CENTRO.idea.nuevo[0]}</b><span>${CENTRO.idea.nuevo[1]}</span></div>
   <div class="sub" id="nt" style="top:1440px;text-align:center;font-size:44px">${CENTRO.idea.cierre}</div>`,
   (t,$)=>{ headAnim(t,$,5.8); inout($('i0'),t,0.7,5.8); inout($('mas'),t,1.4,5.8,0.3,20); inout($('i1'),t,1.7,5.8); inout($('nt'),t,2.9,5.8); });
+
+// Por qué online: ventajas para el socio
+if (CENTRO.beneficios) S(6, `
+  ${head('POR QUÉ ONLINE', CENTRO.beneficios.titulo, CENTRO.beneficios.intro, 540)}
+  <div class="call" id="cl" style="top:790px">${CENTRO.beneficios.puntos.map(x=>`<div style="margin-bottom:56px">${x}</div>`).join('')}</div>`,
+  (t,$,r)=>{ headAnim(t,$,5.8); [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,1.3+i*0.6,5.8,0.4,30)); });
 
 // 2. El método
 S(7, `
@@ -332,7 +338,7 @@ S(7, `
     inout($('tt'),t,0.3,99); inout($('sb'),t,0.9,99); inout($('am'),t,1.5,99); inout($('k'),t,1.6,99); inout($('ml'),t,1.8,99); });
 
 // ---------- ritmo: duración final de cada escena (máx. 90 s en total) ----------
-const PACE = [3.5, ...(CENTRO.objetivo ? [5.5] : []), ...(CENTRO.idea ? [5.5] : []), ...(CENTRO.banca
+const PACE = [3.5, ...(CENTRO.objetivo ? [CENTRO.beneficios ? 5 : 5.5] : []), ...(CENTRO.idea ? [CENTRO.beneficios ? 5 : 5.5] : []), ...(CENTRO.beneficios ? [5.4] : []), ...(CENTRO.banca
   ? [4.6, 5, 5, 4.6, 6, 6.4, 4.2, 5.6, 3.5, 5.5, 11.8, 4.2, 4, 6.6, 6.2]
   : [5, 5.5, 5.5, 5, 6.5, 7, 4.5, 6, 3.5, 6, 5.5, 4.5, 4, 7, 6.5])];
 SCENES.forEach((s,i) => { const k = s.dur / PACE[i]; const u = s.update; s.dur = PACE[i]; s.update = (t,$,r) => u(t*k,$,r); });
