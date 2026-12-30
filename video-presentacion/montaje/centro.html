@@ -261,8 +261,26 @@ S(SH0 + SHOTS.length*SH + 0.4, `
       const r = x[3].map((v,j)=>lerp(v, x[4][j], ease(clamp(k*1.1))));
       const sc = 960 / r[2]; im.style.transform = `translate(${-r[0]*sc}px, ${-r[1]*sc}px) scale(${sc})`; }); });
 
-// 11. RIR por pérdida de velocidad
-S(8, `
+// 11. RIR por pérdida de velocidad: press banca real de Antonio (frames/banca, no está en el repo) si el centro lleva `banca: true`; si no, panel de la app
+if (CENTRO.banca) {
+  const FB = '../frames/banca/', NB = 193, C0 = 0.7, C1 = C0 + NB/30, C2 = C1 + 2.6;   // clip, la cuenta, qué significa
+  S(11.8, `
+  ${head('PASO 4 · TÉCNICA Y RIR', 'Tu esfuerzo,<br><span class="box">medido</span>')}
+  <div class="phone big" id="w" style="top:440px"><div class="scr" style="height:1138px;background:#000">
+    <img class="fr" id="cf" src="${FB}0001.jpg"><img class="fr" id="cu" src="${FB}cuenta.jpg"><img class="fr" id="si" src="${FB}significado.jpg">
+    <div id="res" style="position:absolute;left:36px;width:572px;top:590px;text-align:center;color:#E5383B">
+      <div style="font-size:124px;line-height:1.1;font-weight:900">≈ 60 %</div><div style="font-size:36px;font-weight:800;color:#262A2E;margin-top:8px">de velocidad perdida</div></div>
+  </div></div>
+  <div class="tag" id="tg" style="top:1646px">Mido la velocidad de cada repetición</div>
+  <div class="tag" id="tg2" style="top:1646px">Pérdida de velocidad → RIR real</div>`,
+  (t,$)=>{ headAnim(t,$,11.6); inout($('w'),t,0.4,11.6,0.5,80);
+    const src = FB + String(Math.min(NB, Math.max(1, Math.floor((t-C0)*30+1e-6)+1))).padStart(4,'0') + '.jpg';
+    if ($('cf').getAttribute('src') !== src) $('cf').setAttribute('src', src);
+    const c2 = clamp((t-C2)/0.25);
+    $('cu').style.opacity = clamp((t-C1)/0.25); $('si').style.opacity = c2;
+    const r = ease(clamp((t-C1-0.7)/0.35)); $('res').style.opacity = Math.min(r, 1-c2); $('res').style.transform = `scale(${lerp(.7,1,r)})`;
+    inout($('tg'),t,1.0,C1-0.1,0.4,30); inout($('tg2'),t,C1+0.2,11.6,0.4,30); });
+} else S(8, `
   ${head('PASO 4 · TÉCNICA Y RIR', 'Tu esfuerzo,<br><span class="box">medido</span>')}
   <div class="win" id="w" style="top:540px"><div class="bar"><span class="dot" style="background:var(--acento)"></span>Mi app de análisis · Velocidad de la barra</div>
     <div class="crop" id="cb"><img id="im" src="${AP}barra_resultados.jpg" width="720" height="1150"></div></div>
@@ -314,7 +332,9 @@ S(7, `
     inout($('tt'),t,0.3,99); inout($('sb'),t,0.9,99); inout($('am'),t,1.5,99); inout($('k'),t,1.6,99); inout($('ml'),t,1.8,99); });
 
 // ---------- ritmo: duración final de cada escena (máx. 90 s en total) ----------
-const PACE = [3.5, ...(CENTRO.objetivo ? [5.5] : []), ...(CENTRO.idea ? [5.5] : []), 5, 5.5, 5.5, 5, 6.5, 7, 4.5, 6, 3.5, 6, 5.5, 4.5, 4, 7, 6.5];
+const PACE = [3.5, ...(CENTRO.objetivo ? [5.5] : []), ...(CENTRO.idea ? [5.5] : []), ...(CENTRO.banca
+  ? [4.6, 5, 5, 4.6, 6, 6.4, 4.2, 5.6, 3.5, 5.5, 11.8, 4.2, 4, 6.6, 6.2]
+  : [5, 5.5, 5.5, 5, 6.5, 7, 4.5, 6, 3.5, 6, 5.5, 4.5, 4, 7, 6.5])];
 SCENES.forEach((s,i) => { const k = s.dur / PACE[i]; const u = s.update; s.dur = PACE[i]; s.update = (t,$,r) => u(t*k,$,r); });
 
 // ---------- motor ----------

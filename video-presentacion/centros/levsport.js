@@ -17,6 +17,7 @@ window.CENTRO = {
            grafica:['#306985','#7FB0D3','#E07A1F','#353535'], bloque1:'#306985', bloque2:'#353535', formFondo:'#E9EFF4' },
   ventaja: null,   // null = sin esta línea; texto = línea propia; sin definir = línea general
   meConocen: true,   // no presenta a Antonio como a un desconocido
+  banca: true,   // clip real de Antonio en press banca; sin él, panel de velocidad de la app
   objetivo: {
     titulo: 'Implantar un<br>servicio de<br><span class="box">entrenamiento</span><br><span class="box">online de calidad</span>', top: 720,
     destacado: 'Sin costes', puntos: ['Sin contratar personal', 'Sin invertir en tecnología', 'Sin cuotas fijas'],
