@@ -295,7 +295,7 @@ S(7, `
   ${head('LA COLABORACIÓN', `Qué gana<br><span class="box">${N}</span>`)}
   <div class="call" id="cl" style="top:600px">
     <div style="color:var(--fuerte)">Una comisión cada mes por cada socio que entrene conmigo</div>
-    <div>${CENTRO.ventaja || 'Un servicio premium más para vuestros socios'}</div>
+    ${CENTRO.ventaja === null ? '' : `<div>${CENTRO.ventaja || 'Un servicio premium más para vuestros socios'}</div>`}
     <div>Socios que siguen entrenando aunque viajen o no puedan ir</div>
     <div>Sin coste fijo ni personal extra</div>
     <div>Informe mensual con los resultados de vuestros socios</div></div>
