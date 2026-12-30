@@ -16,6 +16,11 @@ window.CENTRO = {
   hojas: { navy:'#353535', blue:'#306985', lav:'#E4ECF2', num:'#B9D2E4', ex:'#265A74', linea:'#DFE8EE', calor:'48,105,133',
            grafica:['#306985','#7FB0D3','#E07A1F','#353535'], bloque1:'#306985', bloque2:'#353535', formFondo:'#E9EFF4' },
   ventaja: 'Evaluación inicial en persona, en vuestro gimnasio',   // solo centros de Murcia
+  meConocen: true,   // no presenta a Antonio como a un desconocido
+  objetivo: {
+    titulo: 'Implantar un<br>servicio de<br><span class="box">entrenamiento</span><br><span class="box">online de calidad</span>', top: 720,
+    destacado: 'Sin costes', puntos: ['Sin contratar personal', 'Sin invertir en tecnología', 'Sin cuotas fijas'],
+  },
   // Lo que ya tiene el centro y lo que se suma
   idea: {
     tuyo: ['LevTrainer', 'En el gimnasio: sesiones con vuestros entrenadores y grupos reducidos'],

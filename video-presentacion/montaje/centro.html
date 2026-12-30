@@ -110,9 +110,16 @@ const LOGO = CENTRO.logo, AM = '../marca/am_glifo.png';
 S(5.5, `
   <div class="duo" id="lg" style="top:230px"><img src="${LOGO}" style="width:${CENTRO.logoAncho*1.35}px"><span class="x">×</span><div class="am"><img src="${AM}"></div></div>
   <div class="t" id="tt" style="top:790px;text-align:center;left:30px;right:30px;font-size:96px">Entrenamiento<br>personal<br><span class="box">online</span></div>
-  <div class="sub" id="sb" style="top:1240px;text-align:center;font-size:42px;font-weight:800">PARA SOCIOS DE ${N.toUpperCase()}<br><span style="font-weight:600;color:var(--texto2)">con Antonio Mármol, entrenador personal</span></div>`,
+  <div class="sub" id="sb" style="top:1240px;text-align:center;font-size:42px;font-weight:800">PARA SOCIOS DE ${N.toUpperCase()}<br><span style="font-weight:600;color:var(--texto2)">con Antonio Mármol${CENTRO.meConocen ? '' : ', entrenador personal'}</span></div>`,
   (t,$)=>{ const k=easeOut(t/0.8); $('lg').style.transform=`scale(${0.7+0.3*k})`; $('lg').style.opacity=Math.min(k,clamp((5.3-t)/.35));
            inout($('tt'),t,0.5,5.3); inout($('sb'),t,1.0,5.3); });
+
+// Objetivo para el centro (al inicio)
+if (CENTRO.objetivo) S(6, `
+  ${head('EL OBJETIVO PARA '+N.toUpperCase(), CENTRO.objetivo.titulo)}
+  <div class="idea on" id="i0" style="top:${CENTRO.objetivo.top}px;text-align:center;padding:52px 40px"><b style="font-size:104px;margin:0">${CENTRO.objetivo.destacado}</b></div>
+  <div class="call" id="cl" style="top:${CENTRO.objetivo.top+330}px">${CENTRO.objetivo.puntos.map(x=>`<div>${x}</div>`).join('')}</div>`,
+  (t,$,r)=>{ headAnim(t,$,5.8); inout($('i0'),t,1.0,5.8); [...r.querySelectorAll('.call div')].forEach((d,i)=>inout(d,t,1.9+i*0.5,5.8,0.4,30)); });
 
 // Qué suma a lo que el centro ya ofrece
 if (CENTRO.idea) S(6, `
@@ -301,13 +308,13 @@ S(7, `
   <div class="t" id="tt" style="top:430px;text-align:center;left:30px;right:30px;font-size:104px">1 mes gratis<br><span class="box">para 3 socios</span></div>
   <div class="sub" id="sb" style="top:750px;text-align:center;font-size:46px;line-height:1.5">Los elegís vosotros.<br>Lo ven, lo prueban y decidís.<br><b style="color:var(--fuerte)">Sin permanencia</b></div>
   <div class="am" id="am" style="position:absolute;left:445px;top:1055px"><img src="${AM}"></div>
-  <div class="sub" id="k" style="top:1290px;text-align:center;font-size:40px;font-weight:800">Antonio Mármol<br><span style="font-size:32px;font-weight:600">Entrenador personal</span></div>
+  <div class="sub" id="k" style="top:1290px;text-align:center;font-size:40px;font-weight:800">Antonio Mármol${CENTRO.meConocen ? '' : '<br><span style="font-size:32px;font-weight:600">Entrenador personal</span>'}</div>
   <div class="mail" id="ml" style="top:1430px">antoniomarmolalmagro@gmail.com</div>`,
   (t,$)=>{ const k=easeOut(t/0.8); $('lg').style.transform=`scale(${0.7+0.3*k})`; $('lg').style.opacity=k;
     inout($('tt'),t,0.3,99); inout($('sb'),t,0.9,99); inout($('am'),t,1.5,99); inout($('k'),t,1.6,99); inout($('ml'),t,1.8,99); });
 
 // ---------- ritmo: duración final de cada escena (máx. 90 s en total) ----------
-const PACE = [3.5, ...(CENTRO.idea ? [5.5] : []), 5.5, 6.5, 5.5, 5, 7.5, 8, 4.5, 6, 3.5, 6, 6, 4.5, 4, 7, 6.5];
+const PACE = [3.5, ...(CENTRO.objetivo ? [5.5] : []), ...(CENTRO.idea ? [5.5] : []), 5, 5.5, 5.5, 5, 6.5, 7, 4.5, 6, 3.5, 6, 5.5, 4.5, 4, 7, 6.5];
 SCENES.forEach((s,i) => { const k = s.dur / PACE[i]; const u = s.update; s.dur = PACE[i]; s.update = (t,$,r) => u(t*k,$,r); });
 
 // ---------- motor ----------
